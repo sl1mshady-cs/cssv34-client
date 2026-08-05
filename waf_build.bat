@@ -9,6 +9,4 @@ set VSINSTALLDIR=
 set VCINSTALLDIR=
 set VisualStudioVersion=
 
-waf.bat build -p -v
-waf.bat install
-pause
+waf.bat install -p -v
