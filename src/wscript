@@ -425,13 +425,13 @@ def check_deps(conf):
 	if conf.env.DEST_OS != 'android':
 		if conf.env.DEST_OS != 'win32':
 			if conf.options.SDL:
-                try:
-				    conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
-                except:
-                    try:
-                        conf.check_cfg(package='sdl2-compat', uselib_store='SDL2', args=['--cflags', '--libs'])
-                    except:
-                        conf.fatal("SDL2 not found")
+				try:
+					conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
+				except:
+					try:
+						conf.check_cfg(package='sdl2-compat', uselib_store='SDL2', args=['--cflags', '--libs'])
+					except:
+						conf.fatal("SDL2 not found")
 			if conf.options.DEDICATED:
 				conf.check_cfg(package='libedit', uselib_store='EDIT', args=['--cflags', '--libs'])
 			else:
