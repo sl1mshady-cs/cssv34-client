@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //===========================================================================//
 #include "cbase.h"
+#include <cstring>
 #include <crtmemdebug.h>
 #include "vgui_int.h"
 #include "clientmode.h"
