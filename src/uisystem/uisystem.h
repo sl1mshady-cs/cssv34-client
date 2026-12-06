@@ -1,4 +1,6 @@
 #pragma once
+
+#include <cstring>
 #include "tier0/dbg.h"
 #include "tier1/interface.h"
 #include <RmlUi/Core.h>
