@@ -7,6 +7,7 @@ from waftocmake.model import (  # noqa: F401  (re-exported for old imports)
     Blocks, Condition, ConditionalList, Project, ProjectType, rebase,
 )
 from waftocmake.conditions import convert_condition, dotted, env_name, negate
+from waftocmake.vpc import VpcEvaluator, group_by_games, c_and, c_or, TRUE
 
 # values of conf.env.X that are not simply "${X}"
 ENV_SPECIAL = {
@@ -79,6 +80,29 @@ class BaseWafParser(ast.NodeVisitor):
                 blocks.insert(0, ConditionalList(items, self.current()))
             return blocks
 
+        if isinstance(node, ast.Dict):
+            # {'key': ['a', 'b']} -> plain python dict, values that are lists of strings stay lists of strings
+            out = {}
+            for k, v in zip(node.keys, node.values):
+                if not (isinstance(k, ast.Constant) and isinstance(k.value, str)):
+                    self.warn(node, "unsupported dict key")
+                    continue
+                if isinstance(v, (ast.List, ast.Tuple)) and all(isinstance(e, ast.Constant) for e in v.elts):
+                    out[k.value] = [e.value for e in v.elts]
+                else:
+                    out[k.value] = self.evaluate(v)
+            return out
+
+        if isinstance(node, ast.Subscript):
+            base = self.evaluate(node.value)
+            if isinstance(base, dict) and isinstance(node.slice, ast.Constant):
+                if node.slice.value in base:
+                    return base[node.slice.value]
+                self.warn(node, f"no key {node.slice.value!r}")
+                return None
+            self.warn(node, f"unsupported subscript: {ast.unparse(node)}")
+            return None
+
         if isinstance(node, ast.Name):
             if node.id in self.variables:
                 return self.variables[node.id]
@@ -136,6 +160,11 @@ class BaseWafParser(ast.NodeVisitor):
 
     def eval_call(self, node):
         fn = dotted(node.func)
+
+        # subclasses implement calls they understand as call_<dotted_name>, e.g. call_vpc_parser_parse_vpcs
+        handler = getattr(self, 'call_' + fn.replace('.', '_'), None) if fn else None
+        if handler:
+            return handler(node)
 
         if fn.endswith(QUIET_CALLS):
             return None
@@ -253,7 +282,9 @@ class BaseWafParser(ast.NodeVisitor):
             return
 
         if isinstance(node.target, ast.Name):
-            rhs = self.as_blocks(self.evaluate(node.value))
+            # the appended items exist only where the `+=` runs: add the conditions of this
+            # position (e.g. `if compiler != 'msvc': cflags += flags`) to what is appended
+            rhs = self.rebased(self.evaluate(node.value))
             old = self.variables.get(node.target.id)
             # new list on purpose: `cxxflags = list(cflags)` must stay independent
             self.variables[node.target.id] = Blocks(list(self.as_blocks(old)) + list(rhs))
@@ -292,8 +323,11 @@ class WafParser(BaseWafParser):
         'program': ProjectType.EXECUTABLE,
     }
 
-    def __init__(self):
+    def __init__(self, root_info=None):
         super().__init__()
+        self.root_info = root_info
+        self.workdir = Path(".")
+        self.vpc_unresolved = set()
         self.projects = []
         self.default_name = ""
         self.conf_blocks = {f: [] for f in ENV_TO_FIELD.values()}   # from configure()
@@ -302,6 +336,7 @@ class WafParser(BaseWafParser):
     def parse(self, filename, default_name=""):
         """Returns list[Project] (a wscript may declare several targets)."""
         self.filename = str(filename)
+        self.workdir = Path(filename).resolve().parent
         self.default_name = default_name
         source = Path(filename).read_text(encoding="utf-8")
         tree = ast.parse(source, self.filename)
@@ -325,6 +360,12 @@ class WafParser(BaseWafParser):
             p.prelude = list(self.prelude)
             self.check_conditions(p)
 
+        if self.vpc_unresolved:
+            self.warnings.append(
+                f"{self.filename}: vpc conditions use names that are not defined anywhere "
+                f"({', '.join('$' + n for n in sorted(self.vpc_unresolved))}); they are treated as false, "
+                f"which is what waf's vpc_parser did too")
+
         if not self.projects:
             self.warnings.append(f"{self.filename}: no shlib/stlib/program target found")
 
@@ -347,6 +388,8 @@ class WafParser(BaseWafParser):
 
         if isinstance(call.func, ast.Attribute):
             owner = dotted(call.func.value)
+            if call.func.attr == "remove" and owner in self.variables:
+                return self.list_remove(owner, call)
             if call.func.attr == "define" and owner == "conf":
                 return self.conf_define(call)
             if call.func.attr == "append_unique" and owner == "conf.env":
@@ -390,6 +433,89 @@ class WafParser(BaseWafParser):
                     text = key
 
         self.conf_blocks['defines'].append(ConditionalList([text], self.current()))
+
+    def list_remove(self, name, call):
+        """defines.remove('X'): drops X from the list (every conditional part of it)."""
+        value = self.variables.get(name)
+        target = call.args[0].value if call.args and isinstance(call.args[0], ast.Constant) else None
+        if not isinstance(value, Blocks) or target is None:
+            return self.warn(call, f"unsupported: {ast.unparse(call)}")
+
+        found = False
+        for b in value:
+            if target in b.items:
+                b.items[:] = [i for i in b.items if i != target]
+                found = True
+        if not found:
+            self.warn(call, f"{target!r} is not in the list (waf would raise ValueError here)")
+
+    # ---- vpc_parser.parse_vpcs(bld.env, games[bld.env.GAMES], '../..')
+
+    def env_define_condition(self, name):
+        """CMake condition under which `name` is in waf's env.DEFINES (root wscript + configure() here)."""
+        parts = []
+
+        def scan(value, conditions):
+            if value.split('=')[0] == name:
+                parts.append(c_and([c.expression for c in conditions]))
+
+        if self.root_info:
+            for d in self.root_info.directives:
+                if d.kind == "define":
+                    scan(d.value, d.conditions)
+        for b in self.conf_blocks['defines']:
+            for item in b.items:
+                scan(item, b.conditions)
+
+        return c_or(parts) if parts else None
+
+    def call_vpc_parser_parse_vpcs(self, call):
+        if len(call.args) != 3:
+            return self.warn(call, f"unsupported: {ast.unparse(call)}")
+
+        games_node = call.args[1]
+        basedir = self.evaluate(call.args[2])
+        table = self.evaluate(games_node.value) if isinstance(games_node, ast.Subscript) else None
+        if not isinstance(table, dict) or not isinstance(basedir, str):
+            return self.warn(call, f"cannot evaluate: {ast.unparse(call)}")
+
+        sel = games_node.slice
+        ref = env_name(sel) if isinstance(sel, ast.Attribute) else None
+        if ref:
+            variable, games = ref[1], list(table)          # chosen by an option: do all of them
+        elif isinstance(sel, ast.Constant) and sel.value in table:
+            variable, games = None, [sel.value]
+        else:
+            return self.warn(call, f"cannot evaluate: {ast.unparse(call)}")
+
+        per_game = {'sources': {}, 'includes': {}, 'defines': {}}
+        for game in games:
+            ev = VpcEvaluator(
+                self.workdir, basedir, self.env_define_condition,
+                warn=lambda msg, g=game: self.warn(call, f"[{g}] {msg}"))
+            try:
+                res = ev.evaluate(table[game])
+            except FileNotFoundError as e:
+                self.warn(call, f"game '{game}' skipped, vpc not found: {e}")
+                continue
+            self.vpc_unresolved |= ev.unresolved
+            per_game['sources'][game] = res.sources
+            per_game['includes'][game] = res.includes
+            per_game['defines'][game] = res.defines
+
+        result = {}
+        for what, entries in per_game.items():
+            blocks = Blocks()
+            for chosen, cond, items in group_by_games(entries, set(table)):
+                conditions = []
+                if variable and chosen != frozenset(table):
+                    conditions.append(Condition(
+                        " OR ".join(f'{variable} STREQUAL "{g}"' for g in table if g in chosen)))
+                if cond != TRUE:
+                    conditions.append(Condition(cond))
+                blocks.append(ConditionalList(items, self.current() + tuple(conditions)))
+            result[what] = blocks
+        return result
 
     def conf_append_unique(self, call):
         if len(call.args) < 2 or not isinstance(call.args[0], ast.Constant):

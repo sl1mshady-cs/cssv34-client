@@ -93,6 +93,17 @@ endfunction()
 
 '''
 
+MSVC_WARNINGS_BLOCK = '''\
+# ---- DISABLE_WARNS for MSVC (waf only handled gcc/clang flags) ----
+if(MSVC AND DISABLE_WARNS)
+    # drop CMake's default /W3, otherwise cl prints D9025 "overriding /W3 with /w" for every file
+    string(REGEX REPLACE "/W[0-4]" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+    string(REGEX REPLACE "/W[0-4]" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    add_compile_options(/w)
+endif()
+
+'''
+
 GIT_BLOCK = '''\
 # ---- git revision (replacement for the waf 'gitversion' tool) ----
 set(GIT_VERSION "unknown")
@@ -249,6 +260,9 @@ def write_rootproject(outfile, name, info, root: Path, version=None):
             f.write("# ---- configuration (waf: define_platform() / configure() / check_deps()) ----\n")
             emit_conditional(f, info.directives, lambda d: render_directive(d))
             f.write("\n")
+
+        if any(o.dest == "DISABLE_WARNS" for o in info.options):
+            f.write(MSVC_WARNINGS_BLOCK)
 
         # ---- subprojects
         f.write("# ---- subprojects (waf: conf.add_subproject(projects[...])) ----\n")

@@ -31,9 +31,9 @@ class bcolors:
 logger = logging.getLogger(__name__)
 
 
-def convert_project(wscript: Path, uselib, dry_run=False):
+def convert_project(wscript: Path, uselib, dry_run=False, root_info=None):
     """Converts one wscript, returns the list of warnings."""
-    parser = WafParser()
+    parser = WafParser(root_info)
     projects = parser.parse(wscript, default_name=wscript.parent.name)
     outfile = wscript.parent / "CMakeLists.txt"
 
@@ -120,7 +120,7 @@ def main():
     with bar_ctx as bar:
         for w in targets:
             try:
-                warnings += convert_project(w, uselib, args.dry_run)
+                warnings += convert_project(w, uselib, args.dry_run, info)
             except SyntaxError as e:
                 warnings.append(f"{w}: syntax error: {e}")
             bar()
