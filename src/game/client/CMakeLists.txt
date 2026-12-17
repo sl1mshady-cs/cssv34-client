@@ -7,6 +7,990 @@ add_library(client SHARED)
 
 target_sources(client PRIVATE
     in_touch.cpp
+    replay/replaycamera.cpp
+    replay/cdll_replay.cpp
+    hudmanager/uihudmgr.cpp
+    hudmanager/hud_radar.cpp
+    hudmanager/hud_health.cpp
+    hudmanager/hud_roundtimer.cpp
+    hudmanager/hud_account.cpp
+    hudmanager/hud_scoreboard.cpp
+    game_controls/slideshowpanel.cpp
+    ../../common/movieobjects/timeutils.cpp
+    hl2/C_Func_Monitor.cpp
+    ./hud_weapon.cpp
+    ../../game/shared/achievement_saverestore.cpp
+    ../../game/shared/achievementmgr.cpp
+    ../../game/shared/achievements_hlx.cpp
+    ./achievement_notification_panel.cpp
+    ../../game/shared/activitylist.cpp
+    ./alphamaterialproxy.cpp
+    ../../game/shared/ammodef.cpp
+    ./animatedentitytextureproxy.cpp
+    ./animatedoffsettextureproxy.cpp
+    ./animatedtextureproxy.cpp
+    ./AnimateSpecificTextureProxy.cpp
+    ../../game/shared/animation.cpp
+    ../../game/shared/base_playeranimstate.cpp
+    ../../game/shared/baseachievement.cpp
+    ./baseanimatedtextureproxy.cpp
+    ./baseclientrendertargets.cpp
+    ../../game/shared/basecombatcharacter_shared.cpp
+    ../../game/shared/basecombatweapon_shared.cpp
+    ../../game/shared/baseentity_shared.cpp
+    ../../game/shared/basegrenade_shared.cpp
+    ../../game/shared/baseparticleentity.cpp
+    ../../game/shared/baseplayer_shared.cpp
+    ../../game/shared/baseprojectile.cpp
+    ../../game/shared/baseviewmodel_shared.cpp
+    ./beamdraw.cpp
+    ../../game/shared/beam_shared.cpp
+    ../../public/bone_accessor.cpp
+    ./bone_merge_cache.cpp
+    ./c_ai_basehumanoid.cpp
+    ./c_ai_basenpc.cpp
+    ./c_baseanimating.cpp
+    ./c_baseanimatingoverlay.cpp
+    ./c_basecombatcharacter.cpp
+    ./c_basecombatweapon.cpp
+    ./c_basedoor.cpp
+    ./c_baseentity.cpp
+    ./c_baseflex.cpp
+    ./c_baseplayer.cpp
+    ./c_baseviewmodel.cpp
+    ./c_breakableprop.cpp
+    ./c_colorcorrection.cpp
+    ./c_colorcorrectionvolume.cpp
+    ./c_dynamiclight.cpp
+    ./c_entitydissolve.cpp
+    ./c_entityparticletrail.cpp
+    ./c_env_fog_controller.cpp
+    ./c_env_particlescript.cpp
+    ./c_env_projectedtexture.cpp
+    ./c_env_screenoverlay.cpp
+    ./c_env_tonemap_controller.cpp
+    ./c_fire_smoke.cpp
+    ./c_fish.cpp
+    ./c_func_areaportalwindow.cpp
+    ./c_func_breakablesurf.cpp
+    ./c_func_conveyor.cpp
+    ./c_func_dust.cpp
+    ./c_func_lod.cpp
+    ./c_func_occluder.cpp
+    ./c_func_reflective_glass.cpp
+    ./c_func_rotating.cpp
+    ./c_func_smokevolume.cpp
+    ./c_func_tracktrain.cpp
+    ./c_gib.cpp
+    ./c_hairball.cpp
+    ./c_info_overlay_accessor.cpp
+    ./c_lightglow.cpp
+    ./C_MaterialModifyControl.cpp
+    ./c_particle_system.cpp
+    ./c_physbox.cpp
+    ./c_physicsprop.cpp
+    ./c_physmagnet.cpp
+    ./c_pixel_visibility.cpp
+    ./c_plasma.cpp
+    ./c_playerresource.cpp
+    ./c_point_camera.cpp
+    ./c_point_commentary_node.cpp
+    ./c_props.cpp
+    ./c_ragdoll_manager.cpp
+    ./c_rope.cpp
+    ./c_rumble.cpp
+    ./c_sceneentity.cpp
+    ./c_shadowcontrol.cpp
+    ./c_slideshow_display.cpp
+    ./c_soundscape.cpp
+    ./c_spotlight_end.cpp
+    ./c_sprite.cpp
+    ./c_sprite_perfmonitor.cpp
+    ./c_sun.cpp
+    ./c_team.cpp
+    ./c_tesla.cpp
+    ./c_test_proxytoggle.cpp
+    ./c_user_message_register.cpp
+    ./c_vehicle_choreo_generic.cpp
+    ./c_vehicle_jeep.cpp
+    ./c_vguiscreen.cpp
+    hl2/c_waterbullet.cpp
+    hl2/hud_autoaim.cpp
+    ./C_WaterLODControl.cpp
+    ./c_world.cpp
+    ../../game/shared/cam_thirdperson.cpp
+    ./camomaterialproxy.cpp
+    ./cdll_client_int.cpp
+    ./cdll_bounded_cvars.cpp
+    ./cdll_util.cpp
+    ./cl_mat_stub.cpp
+    ./classmap.cpp
+    ./client_factorylist.cpp
+    ./client_thinklist.cpp
+    ./client_virtualreality.cpp
+    ./clienteffectprecachesystem.cpp
+    ./cliententitylist.cpp
+    ./clientleafsystem.cpp
+    ./clientmode_shared.cpp
+    ./clientshadowmgr.cpp
+    ./clientsideeffects.cpp
+    ./clientsideeffects_test.cpp
+    ./clientsteamcontext.cpp
+    ./colorcorrectionmgr.cpp
+    ./commentary_modelviewer.cpp
+    ../../game/shared/collisionproperty.cpp
+    ../../game/shared/death_pose.cpp
+    ../../game/shared/debugoverlay_shared.cpp
+    ../../game/shared/decals.cpp
+    ./detailobjectsystem.cpp
+    ./dummyproxy.cpp
+    ../../game/shared/effect_dispatch_data.cpp
+    ./EffectsClient.cpp
+    ../../game/shared/ehandle.cpp
+    ../../game/shared/entitylist_base.cpp
+    ./entityoriginmaterialproxy.cpp
+    ../../game/shared/EntityParticleTrail_Shared.cpp
+    ../../game/shared/env_detail_controller.cpp
+    ../../game/shared/env_wind_shared.cpp
+    ../../game/shared/eventlist.cpp
+    ./flashlighteffect.cpp
+    ../../game/shared/func_ladder.cpp
+    ./functionproxy.cpp
+    ./fx_blood.cpp
+    ./fx_cube.cpp
+    ./fx_explosion.cpp
+    ./fx_fleck.cpp
+    ./fx_impact.cpp
+    ./fx_interpvalue.cpp
+    ./fx_quad.cpp
+    ./fx_shelleject.cpp
+    ./fx_staticline.cpp
+    ./fx_tracer.cpp
+    ./fx_trail.cpp
+    ./fx_water.cpp
+    ../../game/shared/gamemovement.cpp
+    ../../game/shared/gamerules.cpp
+    ../../game/shared/gamerules_register.cpp
+    ../../game/shared/GameStats.cpp
+    ../../game/shared/gamestringpool.cpp
+    ./gametrace_client.cpp
+    ../../game/shared/gamevars_shared.cpp
+    ./glow_outline_effect.cpp
+    ./glow_overlay.cpp
+    ../../game/shared/hintmessage.cpp
+    ../../game/shared/hintsystem.cpp
+    ./hltvcamera.cpp
+    ./hud.cpp
+    ./hud_animationinfo.cpp
+    ./hud_basechat.cpp
+    ./hud_basetimer.cpp
+    ./hud_bitmapnumericdisplay.cpp
+    ./hud_closecaption.cpp
+    ./hud_crosshair.cpp
+    ./hud_element_helper.cpp
+    hl2/hud_filmdemo.cpp
+    hl2/hud_hdrdemo.cpp
+    ./hud_msg.cpp
+    ./hud_numericdisplay.cpp
+    ./hud_pdump.cpp
+    ./hud_redraw.cpp
+    ./hud_vehicle.cpp
+    ../../game/shared/igamesystem.cpp
+    ./in_camera.cpp
+    ./in_joystick.cpp
+    ./in_main.cpp
+    ./initializer.cpp
+    ./interpolatedvar.cpp
+    ./IsNPCProxy.cpp
+    ./lampbeamproxy.cpp
+    ./lamphaloproxy.cpp
+    ../../game/shared/mapentities_shared.cpp
+    ./mathproxy.cpp
+    ./matrixproxy.cpp
+    ./menu.cpp
+    ./message.cpp
+    ./movehelper_client.cpp
+    ../../game/shared/movevars_shared.cpp
+    ../../game/shared/multiplay_gamerules.cpp
+    ../../game/shared/obstacle_pushaway.cpp
+    ./panelmetaclassmgr.cpp
+    ./particle_collision.cpp
+    ./particle_litsmokeemitter.cpp
+    ../../game/shared/particle_parse.cpp
+    ../../game/shared/particle_property.cpp
+    ./particle_proxies.cpp
+    ./particle_simple3d.cpp
+    ./particlemgr.cpp
+    ./particles_attractor.cpp
+    ./particles_ez.cpp
+    ./particles_localspace.cpp
+    ./particles_new.cpp
+    ./particles_simple.cpp
+    ../../game/shared/particlesystemquery.cpp
+    ./perfvisualbenchmark.cpp
+    ./physics.cpp
+    ./physics_main_client.cpp
+    ../../game/shared/physics_main_shared.cpp
+    ../../game/shared/physics_saverestore.cpp
+    ../../game/shared/physics_shared.cpp
+    ./physpropclientside.cpp
+    ./playerandobjectenumerator.cpp
+    ./playerspawncache.cpp
+    ../../game/shared/point_bonusmaps_accessor.cpp
+    ../../game/shared/point_posecontroller.cpp
+    ../../game/shared/precache_register.cpp
+    ../../game/shared/predictableid.cpp
+    ./prediction.cpp
+    ../../game/shared/predictioncopy.cpp
+    ../../game/shared/props_shared.cpp
+    ./proxyentity.cpp
+    ./ProxyHealth.cpp
+    ./proxyplayer.cpp
+    ./proxypupil.cpp
+    ./ragdoll.cpp
+    ../../game/shared/ragdoll_shared.cpp
+    ./recvproxy.cpp
+    ./basepresence.cpp
+    ../../game/shared/rope_helpers.cpp
+    ../../game/shared/saverestore.cpp
+    ../../game/shared/sceneentity_shared.cpp
+    ./ScreenSpaceEffects.cpp
+    ../../game/shared/sequence_Transitioner.cpp
+    ./simple_keys.cpp
+    ../../game/shared/simtimer.cpp
+    ../../game/shared/singleplay_gamerules.cpp
+    ../../game/shared/SoundEmitterSystem.cpp
+    ../../game/shared/soundenvelope.cpp
+    ../../public/SoundParametersInternal.cpp
+    ./splinepatch.cpp
+    ../../game/shared/Sprite.cpp
+    ./spritemodel.cpp
+    ../../game/shared/SpriteTrail.cpp
+    ../../game/shared/studio_shared.cpp
+    ./studio_stats.cpp
+    ../../game/shared/takedamageinfo.cpp
+    ../../game/shared/teamplay_gamerules.cpp
+    ../../game/shared/teamplayroundbased_gamerules.cpp
+    ../../game/shared/test_ehandle.cpp
+    ./text_message.cpp
+    ./texturescrollmaterialproxy.cpp
+    ./timematerialproxy.cpp
+    ./toggletextureproxy.cpp
+    ../../game/shared/usercmd.cpp
+    ../../game/shared/usermessages.cpp
+    ../../game/shared/util_shared.cpp
+    ../../game/shared/vehicle_viewblend_shared.cpp
+    ./vgui_avatarimage.cpp
+    ./vgui_basepanel.cpp
+    ./vgui_bitmapbutton.cpp
+    ./vgui_bitmapimage.cpp
+    ./vgui_bitmappanel.cpp
+    ./vgui_schemevisualizer.cpp
+    ./vgui_centerstringpanel.cpp
+    ./vgui_consolepanel.cpp
+    ./vgui_debugoverlaypanel.cpp
+    ./vgui_fpspanel.cpp
+    ./vgui_game_viewport.cpp
+    ./vgui_grid.cpp
+    ./vgui_int.cpp
+    ./vgui_loadingdiscpanel.cpp
+    ./vgui_messagechars.cpp
+    ./vgui_netgraphpanel.cpp
+    ./vgui_slideshow_display_screen.cpp
+    ./view.cpp
+    ./view_beams.cpp
+    ./view_effects.cpp
+    ./view_scene.cpp
+    ./viewangleanim.cpp
+    ./ViewConeImage.cpp
+    ./viewdebug.cpp
+    ./viewpostprocess.cpp
+    ./viewrender.cpp
+    ../../game/shared/voice_banmgr.cpp
+    ../../game/shared/voice_status.cpp
+    ./warp_overlay.cpp
+    ./WaterLODMaterialProxy.cpp
+    ../../game/shared/weapon_parse.cpp
+    ./weapon_selection.cpp
+    ./weapons_resource.cpp
+    ./WorldDimsProxy.cpp
+    ./vgui_video.cpp
+    ./vgui_video_player.cpp
+    ../../game/shared/mp_shareddefs.cpp
+    ../../public/haptics/haptic_msgs.cpp
+    ../../game/client/touch.cpp
+    sixense/in_sixense.cpp
+    sixense/in_sixense_gesture_bindings.cpp
+    ../../game/shared/sixense/sixense_convars.cpp
+    ../../public/bone_setup.cpp
+    ../../public/posedebugger.cpp
+    ../../public/client_class.cpp
+    ../../common/compiledcaptionswap.cpp
+    ../../public/collisionutils.cpp
+    ../../public/crtmemdebug.cpp
+    ../../public/dt_recv.cpp
+    ../../public/dt_utlvector_common.cpp
+    ../../public/dt_utlvector_recv.cpp
+    ../../public/filesystem_helpers.cpp
+    ../../public/interpolatortypes.cpp
+    ../../game/shared/interval.cpp
+    ../../common/language.cpp
+    ../../public/networkvar.cpp
+    ../../common/randoverride.cpp
+    ../../public/rope_physics.cpp
+    ../../public/scratchpad3d.cpp
+    ../../public/ScratchPadUtils.cpp
+    ../../public/sentence.cpp
+    ../../game/shared/sheetsimulator.cpp
+    ../../public/simple_physics.cpp
+    ../../public/stringregistry.cpp
+    ../../public/studio.cpp
+    ../../public/vallocator.cpp
+    ../../public/vgui_controls/vgui_controls.cpp
+    ../../public/jigglebones.cpp
+    ./hud_lcd.cpp
+    ./in_mouse.cpp
+    ./mumble.cpp
+    ../../public/renamed_recvtable_compat.cpp
+    ./rendertexture.cpp
+    ./stdafx.cpp
+    ./c_basetempentity.cpp
+    ./c_effects.cpp
+    ./c_impact_effects.cpp
+    ./c_movie_explosion.cpp
+    ./c_particle_fire.cpp
+    ./c_particle_smokegrenade.cpp
+    ./c_prop_vehicle.cpp
+    ./c_recipientfilter.cpp
+    ./c_smoke_trail.cpp
+    ./c_smokestack.cpp
+    ./c_steamjet.cpp
+    ./c_stickybolt.cpp
+    ./c_te.cpp
+    ./c_te_armorricochet.cpp
+    ./c_te_basebeam.cpp
+    ./c_te_beamentpoint.cpp
+    ./c_te_beaments.cpp
+    ./c_te_beamfollow.cpp
+    ./c_te_beamlaser.cpp
+    ./c_te_beampoints.cpp
+    ./c_te_beamring.cpp
+    ./c_te_beamringpoint.cpp
+    ./c_te_beamspline.cpp
+    ./c_te_bloodsprite.cpp
+    ./c_te_bloodstream.cpp
+    ./c_te_breakmodel.cpp
+    ./c_te_bspdecal.cpp
+    ./c_te_bubbles.cpp
+    ./c_te_bubbletrail.cpp
+    ./c_te_clientprojectile.cpp
+    ./c_te_decal.cpp
+    ./c_te_dynamiclight.cpp
+    ./c_te_effect_dispatch.cpp
+    ./c_te_energysplash.cpp
+    ./c_te_explosion.cpp
+    ./c_te_fizz.cpp
+    ./c_te_footprint.cpp
+    ./c_te_glassshatter.cpp
+    ./c_te_glowsprite.cpp
+    ./c_te_impact.cpp
+    ./c_te_killplayerattachments.cpp
+    ./c_te_largefunnel.cpp
+    ./c_te_legacytempents.cpp
+    ./c_te_muzzleflash.cpp
+    ./c_te_particlesystem.cpp
+    ./c_te_physicsprop.cpp
+    ./c_te_playerdecal.cpp
+    ./c_te_projecteddecal.cpp
+    ./c_te_showline.cpp
+    ./c_te_smoke.cpp
+    ./c_te_sparks.cpp
+    ./c_te_sprite.cpp
+    ./c_te_spritespray.cpp
+    ./c_te_worlddecal.cpp
+    ./c_testtraceline.cpp
+    ./c_tracer.cpp
+    ./fx.cpp
+    ./fx_discreetline.cpp
+    ./fx_envelope.cpp
+    ./fx_line.cpp
+    ./fx_sparks.cpp
+    ./particlesphererenderer.cpp
+    ./smoke_fog_overlay.cpp
+    game_controls/baseviewport.cpp
+    game_controls/basemodelpanel.cpp
+    game_controls/basemodel_panel.cpp
+    game_controls/ClientScoreBoardDialog.cpp
+    game_controls/commandmenu.cpp
+    game_controls/intromenu.cpp
+    game_controls/MapOverview.cpp
+    game_controls/NavProgress.cpp
+    game_controls/SpectatorGUI.cpp
+    game_controls/teammenu.cpp
+    game_controls/vguitextwindow.cpp
+    game_controls/IconPanel.cpp
+    ./mp3player.cpp
+    ../../public/tools/bonelist.cpp
+    ./entity_client_tools.cpp
+    ./toolframework_client.cpp
+)
+
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal" OR GAMES STREQUAL "cstrike" OR GAMES STREQUAL "dod")
+    target_sources(client PRIVATE
+        ./geiger.cpp
+        ./train.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal" OR GAMES STREQUAL "cstrike")
+    target_sources(client PRIVATE
+        ./history_resource.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl1" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "hl1mp")
+    target_sources(client PRIVATE
+        ../../game/shared/weapon_parse_default.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "hl1" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal" OR GAMES STREQUAL "hl1mp" OR GAMES STREQUAL "cstrike")
+    target_sources(client PRIVATE
+        ./hud_hintdisplay.cpp
+        ./c_team_objectiveresource.cpp
+    )
+endif()
+if(WIN32)
+    target_sources(client PRIVATE
+        ../../public/haptics/haptic_utils.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl1" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal" OR GAMES STREQUAL "hl1mp")
+    target_sources(client PRIVATE
+        ./hud_chat.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal")
+    target_sources(client PRIVATE
+        ../../game/shared/hl2/basehlcombatweapon_shared.cpp
+        hl2/c_ar2_explosion.cpp
+        hl2/c_barnacle.cpp
+        hl2/c_barney.cpp
+        hl2/c_basehlcombatweapon.cpp
+        hl2/c_basehlplayer.cpp
+        hl2/c_citadel_effects.cpp
+        hl2/c_env_alyxtemp.cpp
+        hl2/c_env_headcrabcanister.cpp
+        hl2/c_env_starfield.cpp
+        hl2/c_func_tankmortar.cpp
+        hl2/c_hl2_playerlocaldata.cpp
+        hl2/c_info_teleporter_countdown.cpp
+        hl2/c_npc_antlionguard.cpp
+        hl2/c_npc_combinegunship.cpp
+        hl2/c_npc_manhack.cpp
+        hl2/c_npc_rollermine.cpp
+        hl2/c_plasma_beam_node.cpp
+        hl2/c_prop_combine_ball.cpp
+        hl2/c_script_intro.cpp
+        ../../game/shared/script_intro_shared.cpp
+        hl2/c_strider.cpp
+        hl2/c_te_concussiveexplosion.cpp
+        hl2/c_te_flare.cpp
+        hl2/c_thumper_dust.cpp
+        hl2/c_vehicle_airboat.cpp
+        hl2/c_vehicle_cannon.cpp
+        hl2/c_vehicle_crane.cpp
+        hl2/c_vehicle_prisoner_pod.cpp
+        hl2/c_weapon_crossbow.cpp
+        ../../game/shared/hl2/env_headcrabcanister_shared.cpp
+        hl2/fx_antlion.cpp
+        hl2/fx_hl2_impacts.cpp
+        hl2/fx_hl2_tracers.cpp
+        ../../game/shared/hl2/hl2_gamerules.cpp
+        ../../game/shared/hl2/hl_gamemovement.cpp
+        hl2/hud_ammo.cpp
+        hl2/hud_battery.cpp
+        hl2/hud_blood.cpp
+        hl2/hud_credits.cpp
+        hl2/hud_damageindicator.cpp
+        hl2/hud_flashlight.cpp
+        hl2/hud_health.cpp
+        hl2/hud_poisondamageindicator.cpp
+        ./hud_squadstatus.cpp
+        hl2/hud_suitpower.cpp
+        hl2/hud_weaponselection.cpp
+        hl2/hud_zoom.cpp
+        hl2/shieldproxy.cpp
+        episodic/c_vort_charge_token.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2")
+    target_sources(client PRIVATE
+        ../../game/shared/hl2/achievements_hl2.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "hl1" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal" OR GAMES STREQUAL "hl1mp")
+    target_sources(client PRIVATE
+        hl2/c_antlion_dust.cpp
+        hl2/c_basehelicopter.cpp
+        hl2/c_corpse.cpp
+        hl2/c_rotorwash.cpp
+        hl2/fx_bugbait.cpp
+        hl2/hl_in_main.cpp
+        hl2/hl_prediction.cpp
+        hl2/vgui_rootpanel_hl2.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "episodic")
+    target_sources(client PRIVATE
+        hl2/c_weapon__stubs_hl2.cpp
+        hl2/hl2_clientmode.cpp
+        ../../game/shared/hl2/hl2_usermessages.cpp
+        hl2/hud_quickinfo.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "episodic")
+    target_sources(client PRIVATE
+        hl2/c_weapon_physcannon.cpp
+        hl2/clientmode_hlnormal.cpp
+        ./hud_posture.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal")
+    target_sources(client PRIVATE
+        hl2/c_weapon_stunstick.cpp
+        ./death.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "cstrike")
+    target_sources(client PRIVATE
+        ./c_team_train_watcher.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "cstrike" OR GAMES STREQUAL "dod")
+    target_sources(client PRIVATE
+        ./hud_voicestatus.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "hl1" OR GAMES STREQUAL "hl1mp" OR GAMES STREQUAL "cstrike")
+    target_sources(client PRIVATE
+        ../../game/shared/predicted_viewmodel.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl2mp")
+    target_sources(client PRIVATE
+        ../../game/shared/teamplay_round_timer.cpp
+        hl2mp/c_hl2mp_player.cpp
+        hl2mp/c_te_hl2mp_shotgun_shot.cpp
+        hl2mp/clientmode_hl2mpnormal.cpp
+        ../../game/shared/hl2mp/hl2mp_gamerules.cpp
+        ../../game/shared/hl2mp/hl2mp_player_shared.cpp
+        ../../game/shared/hl2mp/hl2mp_weapon_parse.cpp
+        ../../game/shared/hl2mp/weapon_357.cpp
+        ../../game/shared/hl2mp/weapon_ar2.cpp
+        ../../game/shared/hl2mp/weapon_crossbow.cpp
+        ../../game/shared/hl2mp/weapon_crowbar.cpp
+        ../../game/shared/hl2mp/weapon_frag.cpp
+        ../../game/shared/hl2mp/weapon_hl2mpbase.cpp
+        ../../game/shared/hl2mp/weapon_hl2mpbase_machinegun.cpp
+        ../../game/shared/hl2mp/weapon_hl2mpbasebasebludgeon.cpp
+        ../../game/shared/hl2mp/weapon_hl2mpbasehlmpcombatweapon.cpp
+        ../../game/shared/hl2mp/weapon_physcannon.cpp
+        ../../game/shared/hl2mp/weapon_pistol.cpp
+        ../../game/shared/hl2mp/weapon_rpg.cpp
+        ../../game/shared/hl2mp/weapon_shotgun.cpp
+        ../../game/shared/hl2mp/weapon_slam.cpp
+        ../../game/shared/hl2mp/weapon_smg1.cpp
+        ../../game/shared/hl2mp/weapon_stunstick.cpp
+        hl2mp/ui/backgroundpanel.cpp
+        hl2mp/hl2mp_hud_chat.cpp
+        hl2mp/hl2mp_hud_target_id.cpp
+        hl2mp/hl2mp_hud_team.cpp
+        hl2mp/ui/hl2mpclientscoreboard.cpp
+        hl2mp/ui/hl2mptextwindow.cpp
+        hl2mp/hud_deathnotice.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl1" OR GAMES STREQUAL "hl1mp")
+    target_sources(client PRIVATE
+        hl1/c_hl1mp_player.cpp
+        ../../game/shared/hl1/hl1_basecombatweapon_shared.cpp
+        hl1/hl1_c_legacytempents.cpp
+        hl1/hl1_c_player.cpp
+        hl1/hl1_c_rpg_rocket.cpp
+        hl1/hl1_c_weapon__stubs.cpp
+        hl1/hl1_clientmode.cpp
+        hl1/hl1_fx_gauss.cpp
+        hl1/hl1_fx_gibs.cpp
+        hl1/hl1_fx_impacts.cpp
+        hl1/hl1_fx_shelleject.cpp
+        ../../game/shared/hl1/hl1_gamemovement.cpp
+        ../../game/shared/hl1/hl1_gamerules.cpp
+        hl1/hl1_hud_ammo.cpp
+        hl1/hl1_hud_battery.cpp
+        hl1/hl1_hud_damageindicator.cpp
+        hl1/hl1_hud_damagetiles.cpp
+        hl1/hl1_hud_flashlight.cpp
+        hl1/hl1_hud_geiger.cpp
+        hl1/hl1_hud_health.cpp
+        hl1/hl1_hud_history_resource.cpp
+        hl1/hl1_hud_numbers.cpp
+        hl1/hl1_hud_train.cpp
+        hl1/hl1_hud_weaponselection.cpp
+        ../../game/shared/hl1/hl1_player_shared.cpp
+        ../../game/shared/hl1/hl1_usermessages.cpp
+        ../../game/shared/hl1/hl1mp_basecombatweapon_shared.cpp
+        ../../game/shared/hl1/hl1mp_weapon_357.cpp
+        ../../game/shared/hl1/hl1mp_weapon_crossbow.cpp
+        ../../game/shared/hl1/hl1mp_weapon_egon.cpp
+        ../../game/shared/hl1/hl1mp_weapon_gauss.cpp
+        ../../game/shared/hl1/hl1mp_weapon_glock.cpp
+        ../../game/shared/hl1/hl1mp_weapon_handgrenade.cpp
+        ../../game/shared/hl1/hl1mp_weapon_hornetgun.cpp
+        ../../game/shared/hl1/hl1mp_weapon_mp5.cpp
+        ../../game/shared/hl1/hl1mp_weapon_rpg.cpp
+        ../../game/shared/hl1/hl1mp_weapon_sachel.cpp
+        ../../game/shared/hl1/hl1mp_weapon_shotgun.cpp
+        ../../game/server/hl1/hl1_weapon_crowbar.cpp
+    )
+endif()
+if(GAMES STREQUAL "episodic")
+    target_sources(client PRIVATE
+        ../../game/shared/episodic/achievements_ep1.cpp
+        ../../game/shared/episodic/achievements_ep2.cpp
+        ../../game/shared/episodic/achievements_epx.cpp
+        episodic/c_prop_scalable.cpp
+        episodic/c_npc_advisor.cpp
+        episodic/episodic_screenspaceeffects.cpp
+        hl2/hud_locator.cpp
+        episodic/c_npc_puppet.cpp
+    )
+endif()
+if(GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal")
+    target_sources(client PRIVATE
+        episodic/c_vehicle_jeep_episodic.cpp
+        episodic/c_weapon_hopwire.cpp
+        episodic/flesh_internal_material_proxy.cpp
+        hl2/hud_radar.cpp
+        ../../game/shared/hl2/survival_gamerules.cpp
+    )
+endif()
+if(GAMES STREQUAL "portal")
+    target_sources(client PRIVATE
+        hl2/hud_bonusprogress.cpp
+        ../../game/shared/portal/achievements_portal.cpp
+        portal/c_env_lightraill_endpoint.cpp
+        portal/c_env_portal_path_track.cpp
+        portal/c_func_liquidportal.cpp
+        portal/c_neurotoxin_countdown.cpp
+        portal/c_npc_portal_turret_floor.cpp
+        portal/c_npc_rocket_turret.cpp
+        portal/c_portal_player.cpp
+        portal/C_PortalGhostRenderable.cpp
+        portal/c_prop_energy_ball.cpp
+        portal/c_prop_portal.cpp
+        portal/c_prop_portal_stats_display.cpp
+        portal/clientmode_portal.cpp
+        portal/fx_portal.cpp
+        portal/hud_quickinfo.cpp
+        portal/MaterialProxy_Portal_PickAlphaMask.cpp
+        portal/materialproxy_portalstatic.cpp
+        ../../game/shared/Multiplayer/multiplayer_animstate.cpp
+        ../../game/shared/portal/portal_collideable_enumerator.cpp
+        portal/portal_credits.cpp
+        portal/Portal_DynamicMeshRenderingUtils.cpp
+        ../../game/shared/portal/portal_gamemovement.cpp
+        ../../game/shared/portal/portal_gamerules.cpp
+        portal/portal_hud_crosshair.cpp
+        ../../game/shared/portal/portal_player_shared.cpp
+        ../../game/shared/portal/portal_playeranimstate.cpp
+        portal/portal_render_targets.cpp
+        ../../game/shared/portal/portal_shareddefs.cpp
+        ../../game/shared/portal/portal_usermessages.cpp
+        ../../game/shared/portal/portal_util_shared.cpp
+        ../../game/shared/portal/prop_portal_shared.cpp
+        ../../game/shared/portal/PortalSimulation.cpp
+        ../../game/shared/portal/StaticCollisionPolyhedronCache.cpp
+        portal/PortalRender.cpp
+        portal/c_portal_radio.cpp
+        portal/portalrenderable_flatbasic.cpp
+        portal/vgui_portal_stats_display_screen.cpp
+        portal/vgui_neurotoxin_countdown_screen.cpp
+        ../../game/shared/portal/portal_weapon_parse.cpp
+        portal/c_weapon_physcannon.cpp
+        portal/c_weapon_portalgun.cpp
+        portal/c_weapon_stubs_portal.cpp
+        ../../game/shared/portal/weapon_portalbase.cpp
+        ../../game/shared/portal/weapon_portalbasecombatweapon.cpp
+        ../../game/shared/portal/weapon_portalgun_shared.cpp
+    )
+endif()
+if(GAMES STREQUAL "hl1mp")
+    target_sources(client PRIVATE
+        hl1/hl1_clientscoreboard.cpp
+        hl1/hl1_hud_deathnotice.cpp
+        ../../game/shared/hl1/hl1mp_gamerules.cpp
+    )
+endif()
+if(GAMES STREQUAL "cstrike")
+    target_sources(client PRIVATE
+        cstrike/cs_replay.cpp
+        ./hud_base_account.cpp
+        ./hud_baseachievement_tracker.cpp
+        ../../game/shared/cs_achievements_and_stats_interface.cpp
+        ../../game/shared/cstrike/achievements_cs.cpp
+        ../../game/shared/cstrike/basecsgrenade_projectile.cpp
+        cstrike/buy_presets/buy_preset.cpp
+        cstrike/buy_presets/buy_preset_debug.cpp
+        cstrike/buy_presets/buy_preset_weapon_info.cpp
+        cstrike/buy_presets/buy_presets.cpp
+        cstrike/c_cs_hostage.cpp
+        cstrike/c_cs_player.cpp
+        cstrike/c_cs_playerresource.cpp
+        cstrike/c_cs_team.cpp
+        cstrike/c_csrootpanel.cpp
+        cstrike/c_plantedc4.cpp
+        cstrike/c_te_radioicon.cpp
+        cstrike/c_te_shotgun_shot.cpp
+        cstrike/clientmode_csnormal.cpp
+        ../../game/shared/cstrike/cs_ammodef.cpp
+        ../../game/shared/cstrike/cs_gamemovement.cpp
+        ../../game/shared/cstrike/cs_gamerules.cpp
+        ../../game/shared/cstrike/cs_gamestats_shared.cpp
+        ../../game/shared/steamworks_gamestats.cpp
+        cstrike/cs_in_main.cpp
+        ../../game/shared/cstrike/cs_player_shared.cpp
+        ../../game/shared/cstrike/cs_playeranimstate.cpp
+        cstrike/cs_prediction.cpp
+        ../../game/shared/cstrike/cs_shareddefs.cpp
+        cstrike/cs_client_gamestats.cpp
+        ../../game/shared/cstrike/cs_usermessages.cpp
+        cstrike/cs_view_scene.cpp
+        ../../game/shared/cstrike/cs_weapon_parse.cpp
+        cstrike/fx_cs_blood.cpp
+        cstrike/fx_cs_impacts.cpp
+        cstrike/fx_cs_knifeslash.cpp
+        cstrike/fx_cs_muzzleflash.cpp
+        ../../game/shared/cstrike/fx_cs_shared.cpp
+        cstrike/fx_cs_weaponfx.cpp
+        ../../game/shared/cstrike/bot/shared_util.cpp
+        cstrike/vgui_rootpanel_cs.cpp
+        cstrike/cs_hud_ammo.cpp
+        cstrike/cs_hud_chat.cpp
+        cstrike/cs_hud_damageindicator.cpp
+        cstrike/cs_hud_freezepanel.cpp
+        cstrike/cs_hud_playerhealth.cpp
+        cstrike/cs_hud_health.cpp
+        cstrike/cs_hud_scope.cpp
+        cstrike/cs_hud_target_id.cpp
+        cstrike/cs_hud_weaponselection.cpp
+        cstrike/hud_account.cpp
+        cstrike/hud_armor.cpp
+        cstrike/hud_c4.cpp
+        cstrike/hud_deathnotice.cpp
+        cstrike/hud_defuser.cpp
+        cstrike/hud_flashbang.cpp
+        cstrike/hud_hostagerescue.cpp
+        cstrike/hud_progressbar.cpp
+        cstrike/hud_radar.cpp
+        cstrike/hud_roundtimer.cpp
+        cstrike/hud_scenarioicon.cpp
+        cstrike/hud_shopping_cart.cpp
+        cstrike/cs_hud_achievement_announce.cpp
+        cstrike/cs_hud_achievement_tracker.cpp
+        cstrike/radio_status.cpp
+        ../../game/shared/cstrike/weapon_ak47.cpp
+        ../../game/shared/cstrike/weapon_aug.cpp
+        ../../game/shared/cstrike/weapon_awp.cpp
+        ../../game/shared/cstrike/weapon_basecsgrenade.cpp
+        ../../game/shared/cstrike/weapon_c4.cpp
+        ../../game/shared/cstrike/weapon_csbase.cpp
+        ../../game/shared/cstrike/weapon_csbasegun.cpp
+        ../../game/shared/cstrike/weapon_deagle.cpp
+        ../../game/shared/cstrike/weapon_elite.cpp
+        ../../game/shared/cstrike/weapon_famas.cpp
+        ../../game/shared/cstrike/weapon_fiveseven.cpp
+        ../../game/shared/cstrike/weapon_flashbang.cpp
+        ../../game/shared/cstrike/weapon_g3sg1.cpp
+        ../../game/shared/cstrike/weapon_galil.cpp
+        ../../game/shared/cstrike/weapon_glock.cpp
+        ../../game/shared/cstrike/weapon_hegrenade.cpp
+        ../../game/shared/cstrike/weapon_knife.cpp
+        ../../game/shared/cstrike/weapon_m249.cpp
+        ../../game/shared/cstrike/weapon_m3.cpp
+        ../../game/shared/cstrike/weapon_m4a1.cpp
+        ../../game/shared/cstrike/weapon_mac10.cpp
+        ../../game/shared/cstrike/weapon_mp5navy.cpp
+        ../../game/shared/cstrike/weapon_p228.cpp
+        ../../game/shared/cstrike/weapon_p90.cpp
+        ../../game/shared/cstrike/weapon_scout.cpp
+        ../../game/shared/cstrike/weapon_sg550.cpp
+        ../../game/shared/cstrike/weapon_sg552.cpp
+        ../../game/shared/cstrike/weapon_smokegrenade.cpp
+        ../../game/shared/cstrike/weapon_tmp.cpp
+        ../../game/shared/cstrike/weapon_ump45.cpp
+        ../../game/shared/cstrike/weapon_usp.cpp
+        ../../game/shared/cstrike/weapon_xm1014.cpp
+        cstrike/VGUI/achievement_stats_summary.cpp
+        cstrike/VGUI/achievements_page.cpp
+        cstrike/VGUI/stats_summary.cpp
+        cstrike/VGUI/stat_card.cpp
+        cstrike/VGUI/base_stats_page.cpp
+        cstrike/VGUI/match_stats_page.cpp
+        cstrike/VGUI/lifetime_stats_page.cpp
+        cstrike/VGUI/bordered_panel.cpp
+        cstrike/VGUI/backgroundpanel.cpp
+        cstrike/VGUI/buypreset_imageinfo.cpp
+        cstrike/VGUI/buypreset_listbox.cpp
+        cstrike/VGUI/buypreset_panel.cpp
+        cstrike/VGUI/career_box.cpp
+        cstrike/VGUI/career_button.cpp
+        cstrike/VGUI/counterstrikeviewport.cpp
+        cstrike/VGUI/cstrikebuyequipmenu.cpp
+        cstrike/VGUI/cstrikebuymenu.cpp
+        cstrike/VGUI/cstrikeclassmenu.cpp
+        cstrike/VGUI/cstrikeclientscoreboard.cpp
+        cstrike/VGUI/cstrikespectatorgui.cpp
+        cstrike/VGUI/cstriketeammenu.cpp
+        cstrike/VGUI/cstriketextwindow.cpp
+        cstrike/vgui_c4panel.cpp
+        cstrike/vgui_viewc4panel.cpp
+        cstrike/VGUI/win_panel_round.cpp
+        NextBot/C_NextBot.cpp
+    )
+endif()
+if(GAMES STREQUAL "cstrike" OR GAMES STREQUAL "dod")
+    target_sources(client PRIVATE
+        game_controls/buymenu.cpp
+        game_controls/buysubmenu.cpp
+        game_controls/classmenu.cpp
+    )
+endif()
+if(GAMES STREQUAL "dod")
+    target_sources(client PRIVATE
+        ../../game/shared/playerclass_info_parse.cpp
+        ../../game/shared/dod/achievements_dod.cpp
+        dod/c_dod_basegrenade.cpp
+        dod/c_dod_baserocket.cpp
+        dod/c_dod_bombdispenser.cpp
+        dod/c_dod_bombtarget.cpp
+        dod/c_dod_objective_resource.cpp
+        dod/c_dod_player.cpp
+        dod/c_dod_playerresource.cpp
+        dod/c_dod_smokegrenade.cpp
+        dod/c_dod_team.cpp
+        dod/c_grenadetrail.cpp
+        dod/c_te_firebullets.cpp
+        dod/clientmode_dod.cpp
+        dod/dod_fx_explosions.cpp
+        ../../game/shared/dod/dod_gamemovement.cpp
+        ../../game/shared/dod/dod_gamerules.cpp
+        dod/dod_headiconmanager.cpp
+        dod/dod_hud_ammo.cpp
+        dod/dod_hud_areacapicon.cpp
+        dod/dod_hud_capturepanel.cpp
+        dod/dod_hud_chat.cpp
+        dod/dod_hud_crosshair.cpp
+        dod/dod_hud_damageindicator.cpp
+        dod/dod_hud_deathnotice.cpp
+        dod/dod_hud_freezepanel.cpp
+        dod/dod_hud_health.cpp
+        dod/dod_hud_hintdisplay.cpp
+        dod/dod_hud_history_resource.cpp
+        dod/dod_hud_objectiveicons.cpp
+        dod/dod_hud_playerstatus_ammo.cpp
+        dod/dod_hud_playerstatus_fireselect.cpp
+        dod/dod_hud_playerstatus_health.cpp
+        dod/dod_hud_playerstatus_mgheat.cpp
+        dod/dod_hud_playerstatus_stamina.cpp
+        dod/dod_hud_playerstatus_tnt.cpp
+        dod/dod_hud_playerstatus_weapon.cpp
+        dod/dod_hud_playerstatuspanel.cpp
+        dod/dod_hud_readyrestart.cpp
+        dod/dod_hud_restartround.cpp
+        dod/dod_hud_scope.cpp
+        dod/dod_hud_spec_crosshair.cpp
+        dod/dod_hud_target_id.cpp
+        dod/dod_hud_tnt_pickup.cpp
+        dod/dod_hud_warmuplabel.cpp
+        dod/dod_hud_weaponselection.cpp
+        dod/dod_hud_winpanel.cpp
+        dod/dod_in_main.cpp
+        ../../game/shared/dod/dod_player_shared.cpp
+        ../../game/shared/dod/dod_playeranimstate.cpp
+        ../../game/shared/dod/dod_playerclass_info_parse.cpp
+        dod/dod_playerstats.cpp
+        dod/dod_prediction.cpp
+        ../../game/shared/dod/dod_round_timer.cpp
+        ../../game/shared/dod/dod_shareddefs.cpp
+        ../../game/shared/dod/dod_usermessages.cpp
+        dod/dod_view_scene.cpp
+        ../../game/shared/dod/dod_viewmodel.cpp
+        ../../game/shared/dod/dod_weapon_parse.cpp
+        dod/VGUI/backgroundpanel.cpp
+        dod/VGUI/dodbutton.cpp
+        dod/VGUI/dodclassmenu.cpp
+        dod/VGUI/dodclientscoreboard.cpp
+        dod/VGUI/dodcornercutpanel.cpp
+        dod/VGUI/dodmenubackground.cpp
+        dod/VGUI/dodoverview.cpp
+        dod/VGUI/dodspectatorgui.cpp
+        dod/VGUI/dodteammenu.cpp
+        dod/VGUI/dodtextwindow.cpp
+        dod/VGUI/dodviewport.cpp
+        dod/fx_dod_blood.cpp
+        dod/fx_dod_ejectbrass.cpp
+        dod/fx_dod_filmgrain.cpp
+        dod/fx_dod_impact.cpp
+        dod/fx_dod_knifeslash.cpp
+        dod/fx_dod_muzzleflash.cpp
+        ../../game/shared/dod/fx_dod_shared.cpp
+        dod/fx_dod_tracers.cpp
+        dod/VGUI/vgui_rootpanel_dod.cpp
+        ../../game/shared/dod/weapon_30cal.cpp
+        ../../game/shared/dod/weapon_amerknife.cpp
+        ../../game/shared/dod/weapon_bar.cpp
+        ../../game/shared/dod/weapon_bazooka.cpp
+        ../../game/shared/dod/weapon_c96.cpp
+        ../../game/shared/dod/weapon_colt.cpp
+        ../../game/shared/dod/weapon_dodbase.cpp
+        ../../game/shared/dod/weapon_dodbasebomb.cpp
+        ../../game/shared/dod/weapon_dodbasegrenade.cpp
+        ../../game/shared/dod/weapon_dodbasegun.cpp
+        ../../game/shared/dod/weapon_dodbasemelee.cpp
+        ../../game/shared/dod/weapon_dodbaserpg.cpp
+        ../../game/shared/dod/weapon_dodbipodgun.cpp
+        ../../game/shared/dod/weapon_dodfireselect.cpp
+        ../../game/shared/dod/weapon_dodfullauto.cpp
+        ../../game/shared/dod/weapon_dodfullauto_punch.cpp
+        ../../game/shared/dod/weapon_dodsemiauto.cpp
+        ../../game/shared/dod/weapon_dodsniper.cpp
+        ../../game/shared/dod/weapon_explodinghandgrenade.cpp
+        ../../game/shared/dod/weapon_explodingstickgrenade.cpp
+        ../../game/shared/dod/weapon_garand.cpp
+        ../../game/shared/dod/weapon_handgrenade.cpp
+        ../../game/shared/dod/weapon_k98.cpp
+        ../../game/shared/dod/weapon_k98_scoped.cpp
+        ../../game/shared/dod/weapon_m1carbine.cpp
+        ../../game/shared/dod/weapon_mg42.cpp
+        ../../game/shared/dod/weapon_mp40.cpp
+        ../../game/shared/dod/weapon_mp44.cpp
+        ../../game/shared/dod/weapon_p38.cpp
+        ../../game/shared/dod/weapon_pschreck.cpp
+        ../../game/shared/dod/weapon_riflegrenade.cpp
+        ../../game/shared/dod/weapon_riflegrenade_ger.cpp
+        ../../game/shared/dod/weapon_riflegrenade_ger_live.cpp
+        ../../game/shared/dod/weapon_riflegrenade_us.cpp
+        ../../game/shared/dod/weapon_riflegrenade_us_live.cpp
+        ../../game/shared/dod/weapon_smokegrenade_ger.cpp
+        ../../game/shared/dod/weapon_smokegrenade_us.cpp
+        ../../game/shared/dod/weapon_spade.cpp
+        ../../game/shared/dod/weapon_spring.cpp
+        ../../game/shared/dod/weapon_stickgrenade.cpp
+        ../../game/shared/dod/weapon_thompson.cpp
+        ../../game/shared/weapon_ifmbase.cpp
+        ../../game/shared/weapon_ifmbasecamera.cpp
+        ../../game/shared/weapon_ifmsteadycam.cpp
+    )
+endif()
+target_sources(client PRIVATE
     ../../public/tier0/memoverride.cpp
 )
 
@@ -20,8 +1004,121 @@ target_include_directories(client PRIVATE
     ../../vgui2/include
     ../../vgui2/controls
     ../shared
+    ./
+    ../../common/RmlUi/Include
+    ../../game/shared
+    ./game_controls
+    ../../thirdparty/sixensesdk/include
 )
 
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "hl1" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal" OR GAMES STREQUAL "hl1mp")
+    target_include_directories(client PRIVATE
+        ./hl2
+        ./hl2/elements
+        ../../game/shared/hl2
+    )
+endif()
+if(GAMES STREQUAL "hl2mp")
+    target_include_directories(client PRIVATE
+        hl2mp/ui
+        ./hl2mp
+        ../../game/shared/hl2mp
+    )
+endif()
+if(GAMES STREQUAL "hl1" OR GAMES STREQUAL "hl1mp")
+    target_include_directories(client PRIVATE
+        ./hl1
+        ../../game/shared/hl1
+    )
+endif()
+if(GAMES STREQUAL "episodic")
+    target_include_directories(client PRIVATE
+        ../../game/shared/episodic
+        ../../public
+    )
+endif()
+if(GAMES STREQUAL "portal")
+    target_include_directories(client PRIVATE
+        ./portal
+        ./portal/vgui
+        ../../game/shared/Multiplayer
+        ../../gcsdk/steamextra
+        ../../game/shared/portal
+    )
+endif()
+if(GAMES STREQUAL "cstrike")
+    target_include_directories(client PRIVATE
+        ../../game/shared/cstrike/control
+        ./cstrike
+        ./cstrike/control
+        ./cstrike/VGUI
+        ../../game/shared/cstrike
+    )
+endif()
+if(GAMES STREQUAL "dod")
+    target_include_directories(client PRIVATE
+        dod
+        ./dod/VGUI
+        ../../game/shared/dod
+    )
+endif()
+target_compile_definitions(client PRIVATE
+    NO_STRING_T
+    CLIENT_DLL
+    VECTOR
+    VERSION_SAFE_STEAM_API_INTERFACES
+    strncpy=use_Q_strncpy_instead
+    _snprintf=use_Q_snprintf_instead
+)
+
+if(WIN32)
+    target_compile_definitions(client PRIVATE
+        ENABLE_CHROMEHTMLWINDOW
+        fopen=dont_use_fopen
+    )
+endif()
+if(GAMES STREQUAL "hl2" OR GAMES STREQUAL "hl2mp" OR GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal")
+    target_compile_definitions(client PRIVATE
+        HL2_CLIENT_DLL
+    )
+endif()
+if(GAMES STREQUAL "hl2mp")
+    target_compile_definitions(client PRIVATE
+        HL2MP
+    )
+endif()
+if(GAMES STREQUAL "hl1" OR GAMES STREQUAL "hl1mp")
+    target_compile_definitions(client PRIVATE
+        HL1_CLIENT_DLL
+    )
+endif()
+if(GAMES STREQUAL "episodic" OR GAMES STREQUAL "portal")
+    target_compile_definitions(client PRIVATE
+        HL2_EPISODIC
+    )
+endif()
+if(GAMES STREQUAL "portal")
+    target_compile_definitions(client PRIVATE
+        PORTAL
+    )
+endif()
+if(GAMES STREQUAL "hl1mp")
+    target_compile_definitions(client PRIVATE
+        HL1MP_CLIENT_DLL
+    )
+endif()
+if(GAMES STREQUAL "cstrike")
+    target_compile_definitions(client PRIVATE
+        CSTRIKE_DLL
+        NEXT_BOT
+    )
+endif()
+if(GAMES STREQUAL "dod")
+    target_compile_definitions(client PRIVATE
+        DOD_DLL
+        ENABLE_HTML_WINDOW
+    )
+endif()
 target_compile_definitions(client PRIVATE
     DISABLE_STEAM=1
 )

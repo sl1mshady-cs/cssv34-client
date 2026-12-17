@@ -18,6 +18,10 @@ def build_presets():
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "installDir": "${sourceDir}/out/install/${presetName}",
+            "cacheVariables": {"DISABLE_WARNS": "ON"},
+            # English cl output: ninja only recognises /showIncludes lines ("Note: including file:")
+            # in English, in other languages they leak into the build log
+            "environment": {"VSLANG": "1033"},
         },
         {
             "name": "windows-base",
@@ -25,6 +29,7 @@ def build_presets():
             "inherits": "base",
             "condition": WINDOWS_ONLY,
             "cacheVariables": {
+                "DISABLE_WARNS": "ON",
                 "CMAKE_C_COMPILER": "cl.exe",
                 "CMAKE_CXX_COMPILER": "cl.exe",
             },
@@ -47,6 +52,7 @@ def build_presets():
                 "name": name,
                 "configurePreset": name,
                 "condition": WINDOWS_ONLY,
+                "environment": {"VSLANG": "1033"},
             })
 
     return {

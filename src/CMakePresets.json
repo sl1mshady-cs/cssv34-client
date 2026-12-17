@@ -11,7 +11,13 @@
             "hidden": true,
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
-            "installDir": "${sourceDir}/out/install/${presetName}"
+            "installDir": "${sourceDir}/out/install/${presetName}",
+            "cacheVariables": {
+                "DISABLE_WARNS": "ON"
+            },
+            "environment": {
+                "VSLANG": "1033"
+            }
         },
         {
             "name": "windows-base",
@@ -23,6 +29,7 @@
                 "rhs": "Windows"
             },
             "cacheVariables": {
+                "DISABLE_WARNS": "ON",
                 "CMAKE_C_COMPILER": "cl.exe",
                 "CMAKE_CXX_COMPILER": "cl.exe"
             }
@@ -84,6 +91,9 @@
                 "type": "equals",
                 "lhs": "${hostSystemName}",
                 "rhs": "Windows"
+            },
+            "environment": {
+                "VSLANG": "1033"
             }
         },
         {
@@ -93,6 +103,9 @@
                 "type": "equals",
                 "lhs": "${hostSystemName}",
                 "rhs": "Windows"
+            },
+            "environment": {
+                "VSLANG": "1033"
             }
         },
         {
@@ -102,6 +115,9 @@
                 "type": "equals",
                 "lhs": "${hostSystemName}",
                 "rhs": "Windows"
+            },
+            "environment": {
+                "VSLANG": "1033"
             }
         },
         {
@@ -111,6 +127,9 @@
                 "type": "equals",
                 "lhs": "${hostSystemName}",
                 "rhs": "Windows"
+            },
+            "environment": {
+                "VSLANG": "1033"
             }
         }
     ]
