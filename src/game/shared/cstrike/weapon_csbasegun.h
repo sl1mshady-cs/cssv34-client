@@ -39,8 +39,8 @@ public:
 	virtual bool Reload();
 	virtual void WeaponIdle();
 
-	// Derived classes call this to fire a bullet.
-	bool CSBaseGunFire( float flCycleTime, CSWeaponMode weaponMode );
+	// Derived classes call this to fire a bullet. 
+	bool CSBaseGunFire( float flCycleTime, CSWeaponMode weaponMode, float flSpread = -1.0f );
 
 	// Usually plays the shot sound. Guns with silencers can play different sounds.
 	virtual void DoFireEffects();
