@@ -263,6 +263,8 @@ void FX_FireBullets(
 	lagcompensation->StartLagCompensation( pPlayer, pPlayer->GetCurrentCommand() );
 #endif
 
+	float flSpread = fInaccuracy + fSpread;
+
 	for ( int iBullet=0; iBullet < pWeaponInfo->m_iBullets; iBullet++ )
 	{
 		RandomSeed( iSeed );	// init random system with this seed
@@ -283,7 +285,7 @@ void FX_FireBullets(
 			flRangeModifier,
 			pPlayer,
 			bDoEffects,
-			x, y);
+			x * flSpread, y * flSpread );
 	}
 
 #if !defined (CLIENT_DLL)

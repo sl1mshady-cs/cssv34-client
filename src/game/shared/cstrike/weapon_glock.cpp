@@ -234,8 +234,8 @@ void CWeaponGlock::FireRemaining( int &shotsFired, float &shootTime )
 		GetWeaponID(),
 		Secondary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255, // wrap it for network traffic so it's the same between client and server
-		GetInaccuracy(),
-		0.05 );
+		0.0f,
+		0.05f );
 	
 	/*
 	#if defined( CLIENT_WEAPONS )
@@ -336,7 +336,7 @@ void CWeaponGlock::GlockFire( float flSpread, bool bFireBurst )
 		GetWeaponID(),
 		Primary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255, // wrap it for network traffic so it's the same between client and server
-		GetInaccuracy(),
+		0.0f,
 		flSpread );
 
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + flCycleTime;
