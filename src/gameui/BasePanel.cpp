@@ -149,7 +149,7 @@ void CGameMenuItem::ApplySchemeSettings(IScheme *pScheme)
 	SetDefaultBorder(NULL);
 	SetDepressedBorder(NULL);
 	SetKeyFocusBorder(NULL);
-	SetProportional(true);
+	SetProportional( NeedProportional() );
 
 	vgui::HFont hMainMenuFont = pScheme->GetFont( "MainMenuFont", IsProportional() );
 
