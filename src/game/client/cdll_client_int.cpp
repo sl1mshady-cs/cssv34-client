@@ -146,7 +146,7 @@
 #include "fbxsystem/fbxsystem.h"
 #endif
 
-#include "hudmanager/uihudmgr.h"
+//#include "hudmanager/uihudmgr.h"
 #include "touch.h"
 
 extern vgui::IInputInternal *g_InputInternal;
@@ -230,7 +230,7 @@ AchievementsAndStatsInterface* g_pAchievementsAndStatsInterface = NULL;
 // HPE_END
 //=============================================================================
 
-CHudMgr hudmgr;
+//CHudMgr hudmgr;
 
 IGameSystem *SoundEmitterSystem();
 IGameSystem *ToolFrameworkClientSystem();
@@ -1097,7 +1097,7 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	HookHapticMessages(); // Always hook the messages
 #endif
 
-	hudmgr.Init();
+	//hudmgr.Init();
 	return true;
 }
 
@@ -1172,7 +1172,7 @@ void CHLClient::PostInit()
 //-----------------------------------------------------------------------------
 void CHLClient::Shutdown( void )
 {
-	hudmgr.Shutdown();
+	//hudmgr.Shutdown();
 
     if (g_pAchievementsAndStatsInterface)
     {
@@ -1278,7 +1278,7 @@ void CHLClient::HudUpdate( bool bActive )
 	CRTime::UpdateRealTime();
 #endif
 
-	hudmgr.Think();
+	//hudmgr.Think();
 
 	GetClientVoiceMgr()->Frame( frametime );
 
