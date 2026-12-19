@@ -339,7 +339,7 @@ public:
 	virtual void ApplySchemeSettings(IScheme *pScheme)
 	{
 		BaseClass::ApplySchemeSettings(pScheme);
-		SetProportional(true);
+		SetProportional( NeedProportional() );
 
 		int height = atoi(pScheme->GetResourceString("MainMenu.MenuItemHeight"));
 
