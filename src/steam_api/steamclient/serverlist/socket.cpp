@@ -13,7 +13,7 @@
 #include <assert.h>
 #include "socket.h"
 #include "tier0/vcrmode.h"
-#include "color.h"
+#include "Color.h"
 #include "convar.h"
 #include "../utils/bzip2/bzlib.h"
 #include "checksum_crc.h"
