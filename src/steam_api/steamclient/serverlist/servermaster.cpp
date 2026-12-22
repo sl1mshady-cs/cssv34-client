@@ -71,7 +71,7 @@ void CServerMaster::StartQuery(TMasterRequest* pRequest)
 	if (m_pMasterSocket->Send(pRequest->masterAddress, szPacket, uPacketSize) == -1)
 		return;
 
-	Msg("Requested Server List...\n");
+	DevMsg(3, "Requested Server List...\n");
 
 	// Delete Packet buffer
 	delete szPacket;
@@ -88,7 +88,7 @@ void CServerMaster::StartQuery(TMasterRequest* pRequest)
 		netadr_t from;
 		int iBytesReceived = m_pMasterSocket->Receive(recvBuffer, MAX_RECEIVEABLE_PACKET, from);
 
-		Msg("Receive() returned %d from %s\n",
+		DevMsg(3, "Receive() returned %d from %s\n",
 			iBytesReceived,
 			from.ToString());
 
@@ -124,7 +124,7 @@ void CServerMaster::StartQuery(TMasterRequest* pRequest)
 			// Store IP
 			m_pServerManager->m_vecServer.AddToTail(adrIterator);
 
-			Msg("Got IP from master: %s\n", adrIterator->ToString());
+			DevMsg(3, "Got IP from master: %s\n", adrIterator->ToString());
 
 			if (!m_pServerManager->m_bIsRefresh)
 				break;
@@ -146,5 +146,5 @@ void CServerMaster::StartQuery(TMasterRequest* pRequest)
 			break;
 	}
 
-	Msg("FATAL & %d\n", m_pServerManager->m_bIsRefresh);
+	Warning("MasterServer query FATAL error (m_bIsRefresh = %i)\n", m_pServerManager->m_bIsRefresh);
 }

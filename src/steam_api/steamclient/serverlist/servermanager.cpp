@@ -31,7 +31,7 @@ void CServerManager::ServerIterator()
 		else
 		{
 			m_bIsRefresh = false;
-			Msg("ServerIterator #if!m_pServerHandle: set m_bIsRefresh to 0\n");
+			DevMsg(3, "ServerIterator #if!m_pServerHandle: set m_bIsRefresh to 0\n");
 			m_pServerList->RefreshComplete();
 		}
 	}
@@ -45,7 +45,7 @@ void CServerManager::ServerIterator()
 		}
 		else {
 			m_pServerHandle = GetCloseServer(m_pServerHandle);
-			Msg("ServerIterator #if.m_pServerHandle.!GetNextServer: set m_bIsRefresh to 0\n");
+			DevMsg(3, "ServerIterator #if.m_pServerHandle.!GetNextServer: set m_bIsRefresh to 0\n");
 			m_bIsRefresh = false;
 			m_pServerList->RefreshComplete();
 		}

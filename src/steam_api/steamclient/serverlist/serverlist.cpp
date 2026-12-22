@@ -405,7 +405,7 @@ void CServerList::GetServers(EServerType eType)
 		port = port - 1;
 		*port = 0;
 
-		servers->SetIP(inet_addr(test));
+		servers->SetIP(ntohl(inet_addr(test)));
 		m_RefreshList.AddToTail(servers);
 
 		if (!VdfFile->nextSibiling)
