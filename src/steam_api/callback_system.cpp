@@ -146,7 +146,7 @@ bool SteamCallResults::CallbackResult(SteamAPICall_t api_call, void* copy_to, un
         // Output buffer being too small is not a failure condition.
         // This behavior is needed for RemoteStorageFileShareResult_t which was made larger in sdk v1.28x
         // without even the interface version being bumped.
-        size_t outsize = min(resultsize, static_cast<size_t>(size));
+        size_t outsize = MIN(resultsize, static_cast<size_t>(size));
         memcpy(copy_to, cb_result->result.data(), outsize);
         cb_result->to_delete = true;
         return true;
