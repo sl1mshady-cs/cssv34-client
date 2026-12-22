@@ -475,6 +475,7 @@ void CServerList::AddToFavorites(uint32 nAppID, uint32 nIP, uint16 nConnPort, ui
 		VdfFile->firstChild->nextSibiling = VdfFavs;
 	}
 
+#ifdef _WIN32
 	itoa(nAppID, appID, 10);
 	itoa(nConnPort, port, 10);
 	in_addr test;
@@ -483,6 +484,16 @@ void CServerList::AddToFavorites(uint32 nAppID, uint32 nIP, uint16 nConnPort, ui
 	strcat(ipadr, ":");
 	strcat(ipadr, port);
 	itoa(rTime32LastPlayedOnServer, lastplayed, 10);
+#else
+	std::snprintf(appID, 8, "%u", static_cast<unsigned>(nAppID));
+	std::snprintf(port, 8, "%u", static_cast<unsigned>(nConnPort));
+	in_addr test;
+	test.s_addr = htonl(static_cast<uint32_t>(nIP));
+	char ip[INET_ADDRSTRLEN];
+	inet_ntop(AF_INET, &test, ip, sizeof(ip));
+	std::snprintf(ipadr, 24, "%s:%s", ip, port);
+	std::snprintf(lastplayed, 16, "%u", static_cast<unsigned>(rTime32LastPlayedOnServer));
+#endif
 
 	VdfFavs = VdfFile->firstChild->nextSibiling->firstChild;
 
