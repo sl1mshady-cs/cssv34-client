@@ -11,6 +11,7 @@ extern bool g_bLogging;
 
 extern CSteamID g_uSteamID;
 extern char g_szHostID[128];
+extern uint32 g_hostHash;
 
 // TODO: add rev.ini support
 bool g_bAllowNonRev = false;
@@ -181,7 +182,7 @@ void CAuthSystem::RunCallbacks()
 */
 ESteamError CAuthSystem::GenerateTicket(void* buf, unsigned int buflen, unsigned int* ticketlen)
 {
-	*ticketlen == 0;
+	*ticketlen = 0;
 
 	if (!buf)
 		return eSteamErrorBadArg;
@@ -191,10 +192,10 @@ ESteamError CAuthSystem::GenerateTicket(void* buf, unsigned int buflen, unsigned
 	// ticket
 	TRevTicket revTicket{};
 
-	revTicket.version = REVTICKET_VERSION;			// +4
-	revTicket.hash = g_uSteamID.GetAccountID() / 2;	// +8
-	revTicket.signature = REVTICKET_SIGNATURE;		// +16
-	revTicket.steamID = *(uint64*)&g_uSteamID;		// +24
+	revTicket.version = REVTICKET_VERSION_74;	// +4
+	revTicket.hash = g_hostHash;				// +8
+	revTicket.signature = REVTICKET_SIGNATURE;	// +16
+	revTicket.steamID = *(uint64*)&g_uSteamID;	// +24
 
 	// +152
 	strncpy(revTicket.hwid, g_szHostID, sizeof(g_szHostID));
@@ -483,7 +484,7 @@ bool CAuthSystem::FinishTicketValidation(TRevUserValidationHandle** recvHandle, 
 	}
 
 	case eClientRevEmu3: {
-		if (pRevTicket->hash != (steamID[0] / 2)) {
+		if ((pRevTicket->hash << 1) != steamID[0]) {
 			sprintf(hRevHandle->szDetails, "%u != %u", pRevTicket->hash, (steamID[0] / 2));
 			hRevHandle->eAuthStatus = eAuthStatus_TicketCorruptHASH;
 			break;
@@ -500,7 +501,7 @@ bool CAuthSystem::FinishTicketValidation(TRevUserValidationHandle** recvHandle, 
 	}
 
 	case eClientRevEmu4: {
-		if (pRevTicket->hash != (steamID[0] / 2)) {
+		if ((pRevTicket->hash << 1) != steamID[0]) {
 			sprintf(hRevHandle->szDetails, "%u != %u", pRevTicket->hash, (steamID[0] / 2));
 			hRevHandle->eAuthStatus = eAuthStatus_TicketCorruptHASH;
 			break;

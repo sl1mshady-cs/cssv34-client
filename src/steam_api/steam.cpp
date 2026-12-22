@@ -14,6 +14,7 @@
 #include "auth.h"
 #include "./logging.h"
 #include "tier0/dbg.h"
+#include "tier1/convar.h"
 
 ////////////////////////////////////////////////////////////////
 /* GLOBALS */
@@ -29,6 +30,14 @@ CSteamID g_uSteamID;
 char g_szHostID[128];
 
 BOOL bSteamStartup = FALSE;
+uint32 g_hostHash = 0;
+
+DEFINE_LOGGING_CHANNEL_NO_TAGS(LOG_REVEMU, "rev-emu", 0, LS_MESSAGE, Color(250, 161, 92, 255));
+
+CON_COMMAND(rev_print_steamid, "Prints SteamID")
+{
+    Log_Msg(LOG_REVEMU, "Your SteamID: %s (%s)", g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
+}
 
 /*
 static char masterServers[][37] =
@@ -254,11 +263,10 @@ int S_CALLTYPE steam_startup()
 
 	snprintf(g_szHostID, 16 * sizeof(char), "%u", hostID);
 
-	uint32 accountID = JSHash(g_szHostID, strlen(g_szHostID));
-	accountID *= 2;
+    g_hostHash = JSHash(g_szHostID, strlen(g_szHostID));
 
 	// initialize steamid
-	g_uSteamID = CSteamID(accountID, k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeIndividual);
+	g_uSteamID = CSteamID(g_hostHash*2, k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeIndividual);
 
 	// store cwd
 	char szCurrentDir[260];
@@ -282,6 +290,7 @@ int S_CALLTYPE steam_startup()
 	Logger = new CLoggingFile(szLoggingDir);
 	Logger->Write("Startup\n");
 	Logger->Write("Logged on as %s: %s <%s>\n", g_chName, g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
+
 	return 1;
 }
 
