@@ -1976,7 +1976,6 @@ static const char *pConvarsAllowedInDXSupport[]={
 	"mat_vsync",
 	"props_break_max_pieces",
 	"r_VehicleViewDampen",
-	"r_decal_cullsize",
 	"r_dopixelvisibility",
 	"r_drawdetailprops",
 	"r_drawflecks",
