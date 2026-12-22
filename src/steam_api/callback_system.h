@@ -34,6 +34,7 @@
 
 #include <vector>
 #include <chrono>
+#include <algorithm>
 #include <map>
 #include "revCommon.h"
 
