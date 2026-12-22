@@ -55,7 +55,7 @@ def build(bld):
 
 	defines = []
 
-	libs = ['tier0', 'tier1', 'BZ2']
+	libs = ['tier0', 'BZ2']
 
 	if bld.env.DEST_OS == "win32":
 		libs += ["bzip2"]
