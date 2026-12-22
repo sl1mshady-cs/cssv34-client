@@ -18,7 +18,7 @@
 #include "../utils/bzip2/bzlib.h"
 #include "checksum_crc.h"
 
-#include <vgui/ivgui.h>
+#include <vgui/IVGui.h>
 
 #if defined( _X360 )
 #include "xbox/xbox_win32stubs.h"
