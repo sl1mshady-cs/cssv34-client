@@ -21,7 +21,7 @@
 char g_chName[50];
 char g_chLang[20];
 char g_pchServerBrowser[255];
-char g_chMasterServer[255] = "78.154.103.37:10232";
+char g_chMasterServer[255] = "144.31.238.180:10205";
 bool g_bLogging = true;
 CLoggingFile* Logger;
 
