@@ -46,6 +46,8 @@ bool SplitPacketLessFunc(const netadr_t& a, const netadr_t& b)
 
 #ifdef LINUX
 #define WSAEWOULDBLOCK EWOULDBLOCK
+#define INVALID_SOCKET (-1)
+#define SOCKET_ERROR (-1)
 int WSAGetLastError()
 {
     return errno;
@@ -101,15 +103,20 @@ bool CSocket::Open(uint16 port, bool nonblocking)
         (char*)&broadcast,
         sizeof(broadcast));
 
+#ifdef _WIN32
     if (nonblocking)
     {
         u_long mode = 1;
-
-        ioctlsocket(
-            m_hSocket,
-            FIONBIO,
-            &mode);
+        ioctlsocket(m_hSocket, FIONBIO, &mode);
     }
+#else
+    if (nonblocking)
+    {
+        int flags = fcntl(m_hSocket, F_GETFL, 0);
+        if (flags != -1)
+            fcntl(m_hSocket, F_SETFL, flags | O_NONBLOCK);
+    }
+#endif
 
     sockaddr_in addr{};
 
