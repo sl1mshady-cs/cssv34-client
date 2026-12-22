@@ -580,13 +580,13 @@ bool CBaseClientState::PrepareSteamConnectResponse( uint64 unGSSteamID, bool bGS
 		checkAdr.SetIP( net_local_adr.GetIPHostByteOrder() );
 	}
 
-#ifndef SWDS
+#ifndef DEDICATED
 	// now append the steam3 cookie
 	char steam3Cookie[ STEAM_KEYSIZE ];
 	uint32 steam3CookieLen = 0;
 
 	Steam3Client().GetAuthSessionTicket( steam3Cookie, sizeof(steam3Cookie), &steam3CookieLen, checkAdr.GetIPHostByteOrder(), checkAdr.GetPort(), unGSSteamID, bGSSecure );
-	Msg("PrepareSteamConnectResponse auth ticket len %u\n", steam3CookieLen);
+	DevMsg(3, "PrepareSteamConnectResponse auth ticket len %u\n", steam3CookieLen);
 	if ( steam3CookieLen == 0 )
 	{
 		COM_ExplainDisconnection( true, "#GameUI_ServerRequireSteam" );
