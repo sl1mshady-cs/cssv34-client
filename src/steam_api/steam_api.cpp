@@ -112,9 +112,11 @@ S_API void S_CALLTYPE SteamAPI_WriteMiniDump(
 	void* pvExceptionInfo,
 	uint32 uBuildID)
 {
+#ifdef _WIN32
 	// Write minidump using tier0 api function
 	WriteMiniDumpUsingExceptionInfo(uStructuredExceptionCode,
 		(_EXCEPTION_POINTERS*)pvExceptionInfo, 0x00000041);
+#endif
 }
 
 S_API void S_CALLTYPE SteamAPI_SetMiniDumpComment(const char* pchMsg) 
