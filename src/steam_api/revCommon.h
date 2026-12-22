@@ -12,6 +12,8 @@
 // stl
 #include <mutex>
 #include <chrono>
+#include <vector>
+#include <algorithm>
 
 // stdio
 #include <cstdio>
