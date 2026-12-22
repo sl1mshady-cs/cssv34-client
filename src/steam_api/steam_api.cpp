@@ -121,7 +121,9 @@ S_API void S_CALLTYPE SteamAPI_WriteMiniDump(
 
 S_API void S_CALLTYPE SteamAPI_SetMiniDumpComment(const char* pchMsg) 
 {
+#ifdef _WIN32
 	SetMinidumpComment(pchMsg);
+#endif
 }
 
 // interface pointers, configured by SteamAPI_Init()
