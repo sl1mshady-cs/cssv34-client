@@ -22,7 +22,14 @@
 CLoggingFile g_CallbackLog("rev-callbacks.log");
 extern std::recursive_mutex global_mutex;
 
-#define PRINT_DEBUG(msg, ...) g_CallbackLog.Write(msg "\n", __VA_ARGS__)
+inline void PRINT_DEBUG(const char* fmt, ...) {
+    char buf[2048];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    g_CallbackLog.Write("%s\n", buf);
+}
 
 void CCallbackMgr::SetRegister(class CCallbackBase* pCallback, int iCallback)
 {
