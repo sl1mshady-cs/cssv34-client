@@ -22,8 +22,23 @@ bool g_bAllowSteamEmu = false;
 
 DEFINE_LOGGING_CHANNEL_NO_TAGS(LOG_AUTH, "rev-auth", 0, LS_MESSAGE, Color(250, 161, 92, 255));
 
-#define PRINT_DEBUG(msg, ...) Logger->Write("[AuthSystem] " msg "\n", __VA_ARGS__)
-#define PRINT_MSG(msg, ...) Log_Msg(LOG_AUTH, msg "\n", __VA_ARGS__)
+inline void PRINT_DEBUG(const char* fmt, ...) {
+	char buf[2048];
+	va_list args;
+	va_start(args, fmt);
+	std::vsnprintf(buf, sizeof(buf), fmt, args);
+	va_end(args);
+	Logger->Write("[AuthSystem] %s\n", buf);
+}
+
+inline void PRINT_MSG(const char* fmt, ...) {
+	char buf[2048];
+	va_list args;
+	va_start(args, fmt);
+	std::vsnprintf(buf, sizeof(buf), fmt, args);
+	va_end(args);
+	Log_Msg(LOG_AUTH, "%s\n", buf);
+}
 
 // anything lower than that can only be achieved via spoofing
 #define MIN_ALLOWED_ACCOUNT_ID 3072
