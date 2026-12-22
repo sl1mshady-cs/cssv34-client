@@ -35,7 +35,7 @@ ListRequest* CSteamMatchMakingServers::CreateRequest(EServerType type)
 
 HServerListRequest CSteamMatchMakingServers::RequestInternetServerList(AppId_t iApp, ARRAY_COUNT(nFilters) MatchMakingKeyValuePair_t** ppchFilters, uint32 nFilters, ISteamMatchmakingServerListResponse* pRequestServersResponse)
 {
-	m_eActiveType = eLANServer;
+	m_eActiveType = eInternetServer;
 
 	// Check to see if the list exists for this type of servers. If not, create a new instance.
 	if (!m_pServerList[m_eActiveType])
@@ -162,10 +162,18 @@ void CSteamMatchMakingServers::ReleaseRequest(HServerListRequest hServerListRequ
 
 gameserveritem_t* CSteamMatchMakingServers::GetServerDetails(HServerListRequest hRequest, int iServer)
 {
-	if (m_eActiveType != eInvalidServer)
-		return m_pServerList[m_eActiveType]->GetServer(iServer);
+	if (!hRequest)
+		return nullptr;
 
-	return nullptr;
+	auto* request = static_cast<ListRequest*>(hRequest);
+	if (request->type == eInvalidServer)
+		return nullptr;
+
+	auto* list = m_pServerList[request->type];
+	if (!list)
+		return nullptr;
+
+	return list->GetServer(iServer);
 }
 
 void CSteamMatchMakingServers::CancelQuery(HServerListRequest hRequest)
@@ -286,27 +294,26 @@ HServerListRequest CSteamMatchMakingServers::GetCurrentRequest()
 
 int CSteamMatchMakingServers::AddToFavorites(uint32 nAppID, uint32 nIP, uint16 nConnPort, uint32 rTime32LastPlayedOnServer)
 {
-	if (nAppID)
-	{
-		m_eActiveType = eFavoritesServer;
-	}
-	else
-		m_eActiveType = eHistoryServer;
+	EServerType type = nAppID ? eFavoritesServer : eHistoryServer;
+	if (!m_pServerList[type])
+		return 0;
 
-	m_pServerList[m_eActiveType]->AddToFavorites(nAppID, nIP, nConnPort, rTime32LastPlayedOnServer);
-	m_eActiveType = eInvalidServer;
+	m_pServerList[type]->AddToFavorites(nAppID, nIP, nConnPort, rTime32LastPlayedOnServer);
 	return 1;
 }
 
 bool CSteamMatchMakingServers::RemoveFromFavorites(uint32 nAppID, uint32 nIP, uint16 nConnPort)
 {
-	m_eActiveType = eFavoritesServer;
-	m_pServerList[m_eActiveType]->RemoveFromFavorites(nAppID, nIP, nConnPort);
+	if (!m_pServerList[eFavoritesServer])
+		return false;
+	
+	m_pServerList[eFavoritesServer]->RemoveFromFavorites(nAppID, nIP, nConnPort);
 	return true;
 }
 
 bool CSteamMatchMakingServers::GetFavoriteGame(int iGame, uint32* pnAppID, uint32* pnIP, uint16* pnConnPort, uint16* pnQueryPort, uint32* punFlags, uint32* pRTime32LastPlayedOnServer)
 {
-	m_eActiveType = eFavoritesServer;
-	return m_pServerList[m_eActiveType]->GetFavoriteGame(iGame, pnAppID, pnIP, pnConnPort, pnQueryPort, punFlags, pRTime32LastPlayedOnServer);
+	if (!m_pServerList[eFavoritesServer])
+		return false;
+	return m_pServerList[eFavoritesServer]->GetFavoriteGame(iGame, pnAppID, pnIP, pnConnPort, pnQueryPort, punFlags, pRTime32LastPlayedOnServer);
 }
