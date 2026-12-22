@@ -268,7 +268,7 @@ int CSocket::Broadcast(uint16 port, bf_write& msg)
 int CSocket::Receive(void* buf, int maxlen, netadr_t& from)
 {
     sockaddr sckFrom{};
-    int sckFromLen = sizeof(sckFrom);
+    socklen_t sckFromLen = sizeof(sckFrom);
     int outsize = 0;
 
     // calling this to cleanup splits
