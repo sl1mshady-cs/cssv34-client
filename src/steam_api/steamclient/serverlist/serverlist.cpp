@@ -593,12 +593,21 @@ void CServerList::RemoveFromFavorites(uint32 nAppID, uint32 nIP, uint16 nConnPor
 		goto cleanup;
 	}
 
+#ifdef _WIN32
 	itoa(nConnPort, port, 10);
 	in_addr test;
 	test.S_un.S_addr = ntohl(nIP);
 	strcpy(ip, inet_ntoa(test));
 	strcat(ip, ":");
 	strcat(ip, port);
+#else
+	std::snprintf(port, 8, "%u", static_cast<unsigned>(nConnPort));
+	in_addr test;
+	test.s_addr = htonl(static_cast<uint32_t>(nIP));
+	char ipStr[INET_ADDRSTRLEN];
+	inet_ntop(AF_INET, &test, ipStr, sizeof(ipStr));
+	std::snprintf(ip, 24, "%s:%s", ipStr, port);
+#endif
 
 	OldVdf = VdfFile->firstChild->nextSibiling->firstChild;
 	VdfFavs = VdfFile->firstChild->nextSibiling->firstChild;
