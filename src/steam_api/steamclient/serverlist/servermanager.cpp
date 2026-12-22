@@ -243,21 +243,24 @@ void CServerManager::RunFrame()
 
 int CServerManager::PingServer(uint32 unIP, uint16 usPort, ISteamMatchmakingPingResponse* pResponse)
 {
-	CServerInfo* info = new CServerInfo(this, netadr_t(unIP, usPort), pResponse);
+	netadr_t adr(unIP, usPort);
+	CServerInfo* info = new CServerInfo(this, adr, pResponse);
 
 	return (int)info->GetID();
 }
 
 int CServerManager::PlayerDetails(uint32 unIP, uint16 usPort, ISteamMatchmakingPlayersResponse* pResponse)
 {
-	CServerInfo* info = new CServerInfo(netadr_t(unIP, usPort), pResponse);
+	netadr_t adr(unIP, usPort);
+	CServerInfo* info = new CServerInfo(adr, pResponse);
 
 	return (int)info->GetID();
 }
 
 int CServerManager::ServerRules(uint32 unIP, uint16 usPort, ISteamMatchmakingRulesResponse* pResponse)
 {
-	CServerInfo *info = new CServerInfo(netadr_t(unIP, usPort), pResponse);
+	netadr_t adr(unIP, usPort);
+	CServerInfo *info = new CServerInfo(adr, pResponse);
 
 	return (int)info->GetID();
 }

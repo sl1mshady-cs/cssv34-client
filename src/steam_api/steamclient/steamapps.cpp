@@ -1,5 +1,5 @@
 #include "revCommon.h"
-#include "SteamApps.h"
+#include "steamapps.h"
 
 extern char g_chLang[20];
 extern CSteamID g_uSteamID;
