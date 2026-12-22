@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SteamMatchMakingServers.h"
+#include "steammatchmakingservers.h"
 
 //-----------------------------------------------------------------------------
 // Purpose: Functions for match making services for clients to get to favorites

@@ -733,8 +733,12 @@ bool CServerList::GetFavoriteGame(int iGame, uint32* pnAppID, uint32* pnIP, uint
 	// Initialize the VDF file
 	static VdfKey* VdfFile = (VdfKey*)malloc(sizeof(VdfKey));
 	VdfFile = vdf::parse(g_pchServerBrowser);
-	char Idx[4];
+	char Idx[16];
+#ifdef _WIN32
 	_itoa(iGame + 1, Idx, 10);
+#else
+	std::snprintf(Idx, sizeof(Idx), "%d", iGame + 1);
+#endif
 
 	if (!VdfFile)
 	{
