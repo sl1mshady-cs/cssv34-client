@@ -61,6 +61,7 @@ bool CServerManager::StartRefresh(TMasterRequest* pRequest, bool bQuick)
 		if (!bQuick)
 		{
 			Clear();
+			m_bMasterQuerying = true;
 			CServerMaster* pMaster = new CServerMaster(this, pRequest);
 		}
 		else
@@ -193,7 +194,7 @@ bool CServerManager::GetNextServer(TServerHandle* pHandle)
 	}
 	else
 	{
-		if (m_bIsDownloading)
+		if (m_bIsDownloading || m_bMasterQuerying)
 		{
 			pHandle->bAllowRefresh = false;
 			return true;

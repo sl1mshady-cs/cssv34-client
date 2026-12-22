@@ -48,6 +48,12 @@ char* CServerMaster::ConstructPacket(byte messageType,
 
 void CServerMaster::StartQuery(TMasterRequest* pRequest)
 {
+	struct MasterQueryGuard
+	{
+		CServerManager* mgr;
+		~MasterQueryGuard() { mgr->m_bMasterQuerying = false; }
+	} guard{ m_pServerManager };
+
 	// Create Socket
 	m_pMasterSocket->Open(0);
 	if (!m_pMasterSocket->IsValid())

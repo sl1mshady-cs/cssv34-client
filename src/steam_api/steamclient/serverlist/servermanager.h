@@ -78,6 +78,7 @@ public:
 	CUtlVector<netadr_t*> m_vecQuick;
 	unsigned int m_uActiveThreads;
 	bool m_bIsDownloading;
+	bool m_bMasterQuerying;
 	bool m_bIsRefresh;
 	bool m_bIsQuick;
 
