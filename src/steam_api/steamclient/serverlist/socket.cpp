@@ -134,7 +134,7 @@ bool CSocket::Open(uint16 port, bool nonblocking)
     }
 
     sockaddr_in local{};
-    int len = sizeof(local);
+    socklen_t len = sizeof(local);
 
     getsockname(
         m_hSocket,
@@ -404,7 +404,7 @@ const netadr_t& CSocket::GetAddress() const
 // Purpose: Called once FD_ISSET is detected
 //-----------------------------------------------------------------------------
 CSocket::SockReceiveStatus CSocket::ReceiveDataInternal(
-    void* buf, int maxlen, sockaddr* from, int* fromlen, int* outsize)
+    void* buf, int maxlen, sockaddr* from, socklen_t* fromlen, int* outsize)
 {
     if (maxlen > MAX_RECEIVEABLE_PACKET)
         maxlen = MAX_RECEIVEABLE_PACKET;

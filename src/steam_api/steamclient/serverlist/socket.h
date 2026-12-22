@@ -138,7 +138,7 @@ protected:
         EReceivedSplitPacket        // got split
     };
 
-    SockReceiveStatus ReceiveDataInternal(void* buf, int maxlen, sockaddr* from, int* fromlen, int* outsize);
+    SockReceiveStatus ReceiveDataInternal(void* buf, int maxlen, sockaddr* from, socklen_t* fromlen, int* outsize);
 
     /* splits */
 
