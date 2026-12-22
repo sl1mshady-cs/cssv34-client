@@ -82,8 +82,8 @@ projects={
 		'tier1',
 		'tier2',
 		'tier3',
-		'rmlui',
-		'thirdparty/plutovg/source',
+		#'rmlui',
+		#'thirdparty/plutovg/source',
 		'thirdparty/lua',
 		'thirdparty/libzstd',
 		'vgui2/matsys_controls',
@@ -99,7 +99,7 @@ projects={
 		'utils/vtex',
 		'unicode',
 		'video',
-		'uisystem',
+		#'uisystem',
 	],
 	'tests': [
 		'appframework',
@@ -339,7 +339,7 @@ def options(opt):
 	grp.add_option('--use-togl', action = 'store', dest = 'GL', type = 'int', default = sys.platform != 'win32',
 		help = 'build engine with ToGL [default: %default]')
 
-	grp.add_option('--build-games', action = 'store', dest = 'GAMES', type = 'string', default = 'hl2',
+	grp.add_option('--build-games', action = 'store', dest = 'GAMES', type = 'string', default = 'cstrike',
 		help = 'build games [default: %default]')
 
 	grp.add_option('--use-ccache', action = 'store_true', dest = 'CCACHE', default = False,
@@ -425,7 +425,13 @@ def check_deps(conf):
 	if conf.env.DEST_OS != 'android':
 		if conf.env.DEST_OS != 'win32':
 			if conf.options.SDL:
-				conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
+				try:
+					conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
+				except:
+					try:
+						conf.check_cfg(package='sdl2-compat', uselib_store='SDL2', args=['--cflags', '--libs'])
+					except:
+						conf.fatal("SDL2 not found")
 			if conf.options.DEDICATED:
 				conf.check_cfg(package='libedit', uselib_store='EDIT', args=['--cflags', '--libs'])
 			else:

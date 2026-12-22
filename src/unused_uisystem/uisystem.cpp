@@ -2,6 +2,9 @@
 #include "uihelpers.h"
 #include <cdll_int.h>
 #include "mainmenu.h"
+#include <kv3lib/keyvalues3.h>
+
+#include <string>
 
 CUISystem uisys;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CUISystem, IUISystem, UISYSTEM_INTERFACE_VERSION, uisys);
@@ -9,6 +12,8 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CUISystem, IUISystem, UISYSTEM_INTERFACE_VERSI
 IMaterial* g_pDefaultUIMaterial = nullptr;
 
 IVEngineClient* engine = nullptr;
+
+static std::string sLastLevel = "";
 
 Rml::Context* g_pMainMenuCtx = nullptr;
 Rml::Context* g_pLoadingDialogCtx = nullptr;
@@ -45,6 +50,8 @@ bool CUISystem::Start(CreateInterfaceFn* factorylist, int nFactories)
 	if (g_pDefaultUIMaterial)
 		g_pDefaultUIMaterial->IncrementReferenceCount();
 
+    renderinterface.Initialize();
+
     Rml::SetFileInterface(&fileinterface);
     Rml::SetRenderInterface(&renderinterface);
     Rml::SetSystemInterface(&sysinterface);
@@ -53,6 +60,34 @@ bool CUISystem::Start(CreateInterfaceFn* factorylist, int nFactories)
         return false;
 
     Rml::Lua::Initialise();
+	/*
+    KeyValues3 fonts;
+    CUtlString error;
+    if (!LoadKV3FromFile(&fonts, &error, "fonts/.description.kv3", "RMLUI"))
+    {
+        Warning("[RmlUi] Failed to load font description table file\n");
+    }
+    else
+    {
+        KeyValues3* fts = fonts.FindMember("fonts");
+        if (!fts)
+        {
+            Warning("[RmlUi] Font description table has no entries; ignored\m");
+        }
+
+        Msg("[RmlUi] Found %i entries in font description table\n", fts->GetArrayElementCount());
+
+        for (int i = 0; i < fts->GetArrayElementCount(); i++)
+        {
+            const char* font = fts->GetArrayElement(i)->GetValueString(nullptr);
+
+            if (font)
+            {
+                LoadFont(font);
+            }
+        }
+    }
+    */
 
     LoadFont("cstrike");
     LoadFont("LatoLatin");
@@ -155,8 +190,22 @@ void CUISystem::Draw()
         }
     }
 
-    mainmenu.Think();
+    const char* levelName = engine->GetLevelName();
+    if (levelName && sLastLevel != levelName)
+    {
+        sLastLevel = levelName;
 
+        std::string map = levelName;
+        size_t slash = map.find_last_of("/\\");
+        if (slash != std::string::npos) map = map.substr(slash + 1);
+        size_t dot = map.find_last_of('.');
+        if (dot != std::string::npos) map = map.substr(0, dot);
+
+        m_strMapName = map;
+        m_LoadingDialogModel.DirtyVariable("map");
+    }
+
+    mainmenu.Think();
     StateToContext(m_CurrentUIState)->Update();
     StateToContext(m_CurrentUIState)->Render();
 
@@ -257,6 +306,14 @@ Rml::Input::KeyIdentifier CUISystem::ButtonCodeToRmlKeyID(ButtonCode_t code)
     case KEY_MINUS:      return Rml::Input::KI_OEM_MINUS;
     case KEY_EQUAL:      return Rml::Input::KI_OEM_PLUS;
 
+    case KEY_INSERT:    return Rml::Input::KI_INSERT;
+    case KEY_HOME:      return Rml::Input::KI_HOME;
+    case KEY_END:       return Rml::Input::KI_END;
+    case KEY_PAGEUP:    return Rml::Input::KI_PRIOR;
+    case KEY_PAGEDOWN:  return Rml::Input::KI_NEXT;
+    case KEY_CAPSLOCK:  return Rml::Input::KI_CAPITAL;
+    case KEY_NUMLOCK:   return Rml::Input::KI_NUMLOCK;
+    case KEY_SCROLLLOCK:return Rml::Input::KI_SCROLL;
     default:
         return Rml::Input::KI_UNKNOWN;
     }
@@ -302,33 +359,10 @@ void CUISystem::DestroyDocument(IUIDocument* doc)
 
 void CUISystem::LoadFont(const char* name)
 {
-    static const char* s_FontWeights[] = {
-        "Thin",
-        "ThinItalic",
-        "ExtraLight",
-        "ExtraLightItalic",
-        "Light",
-        "LightItalic",
-        "Regular",
-        "Italic",
-        "Medium",
-        "MediumItalic",
-        "SemiBold",
-        "SemiBoldItalic",
-        "Bold",
-        "BoldItalic",
-        "ExtraBold",
-        "ExtraBoldItalic"
-    };
+    static char fontPathFull[256];
+    V_snprintf(fontPathFull, sizeof(fontPathFull), "fonts/%s.ttf", name);
 
-    char fontPathFull[256];
-
-    for (int i = 0; i < ARRAYSIZE(s_FontWeights); ++i)
-    {
-        V_snprintf(fontPathFull, sizeof(fontPathFull), "fonts/%s-%s.ttf", name, s_FontWeights[i]);
-
-        Rml::LoadFontFace(fontPathFull);
-    }
+    Rml::LoadFontFace(fontPathFull);
 }
 
 
@@ -358,6 +392,10 @@ bool CUISystem::InputHandleInputEvent(const InputEvent_t& event)
                 ChangeUIState(InGame);
             }
         }
+        else if (event.m_nData == KEY_BACKQUOTE)
+        {
+
+        }
     }
 
     return DispatchEventToContext(*StateToContext(m_CurrentUIState), event);
@@ -368,7 +406,14 @@ bool CUISystem::DispatchEventToContext(Rml::Context& context, const InputEvent_t
     switch (event.m_nType)
     {
     case IE_FirstVguiEvent + 3:
-        return context.ProcessTextInput(static_cast<Rml::Character>(event.m_nData));
+    {
+        const int ch = event.m_nData;
+        if (ch >= 32 && ch != 127)
+        {
+            return context.ProcessTextInput(static_cast<Rml::Character>(ch));
+        }
+        return false;
+    }
 
     case IE_ButtonPressed:
     {
@@ -377,7 +422,7 @@ bool CUISystem::DispatchEventToContext(Rml::Context& context, const InputEvent_t
         if (IsKeyCode(code))
             return context.ProcessKeyDown(ButtonCodeToRmlKeyID(code), 0);
 
-        if (IsMouseCode(code))
+        if (IsMouseCode(code) && MouseIndexFromCode(code) != -1)
             return context.ProcessMouseButtonDown(MouseIndexFromCode(code), 0);
 
         return false;
@@ -390,7 +435,7 @@ bool CUISystem::DispatchEventToContext(Rml::Context& context, const InputEvent_t
         if (IsKeyCode(code))
             return context.ProcessKeyUp(ButtonCodeToRmlKeyID(code), 0);
 
-        if (IsMouseCode(code))
+        if (IsMouseCode(code) && MouseIndexFromCode(code) != -1)
             return context.ProcessMouseButtonUp(MouseIndexFromCode(code), 0);
 
         return false;
@@ -532,7 +577,14 @@ void CUISystem::UpdateProgressBar(float flProgress, const char* desc)
     m_LoadingDialogModel.DirtyAllVariables();
 }
 
-void CUISystem::OnDisconnectedFromServer()
+void CUISystem::ActivateGameUI()
 {
     ChangeUIState(InMainMenu);
+}
+
+void CUISystem::HideGameUI()
+{
+    if (!engine->IsInGame()) return;
+
+    ChangeUIState(InGame);
 }

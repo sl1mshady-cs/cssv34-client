@@ -1,4 +1,6 @@
 #pragma once
+
+#include <cstring>
 #include "tier0/dbg.h"
 #include "tier1/interface.h"
 #include <RmlUi/Core.h>
@@ -13,6 +15,7 @@ public:
 	virtual void SetDocument(const char* doc) = 0;
 	virtual bool IsVisible() = 0;
 	virtual void Close() = 0;
+	virtual Rml::ElementDocument* GetRmlDocument() = 0;
 };
 
 enum UIState
@@ -62,5 +65,6 @@ public:
 	virtual void OnLevelLoadingFinished(bool bError, const char* failureReason, const char* extendedReason) = 0;
 	virtual void UpdateProgressBar(float flProgress, const char* desc) = 0;
 
-	virtual void OnDisconnectedFromServer() = 0;
+	virtual void ActivateGameUI() = 0;
+	virtual void HideGameUI() = 0;
 };

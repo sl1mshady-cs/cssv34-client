@@ -399,11 +399,34 @@ CSysModule *Sys_LoadModule( const char *pModuleName, Sys_Flags flags /* = SYS_NO
 
 		if( !bFound )
 		{
+			char szPrefixedModuleName[1024];
+			const char* pFileName = strrchr(szModuleName, '/');
+			pFileName = pFileName ? pFileName + 1 : szModuleName;
+			Q_snprintf(szPrefixedModuleName, sizeof(szPrefixedModuleName),
+					"%.*s/lib%s", (int)(pFileName - szModuleName),
+					szModuleName, pFileName);
+			
+			bFound = stat(szPrefixedModuleName, &statBuf) == 0;
+			if (bFound)
+			{
+				Q_strncpy(
+					szModuleName,
+					szPrefixedModuleName,
+					sizeof(szModuleName)
+				);
+			}
+		}
+
+		if ( !bFound )
+		{
 			Warning("Can't find module - %s\n", pModuleName);
 			return reinterpret_cast<CSysModule *>(hDLL);
 		}
 
 		Msg("LoadLibrary: path: %s\n", szModuleName);
+
+		if ( !hDLL )
+			hDLL = Sys_LoadLibrary( szModuleName, flags );
 #endif
 	}
 

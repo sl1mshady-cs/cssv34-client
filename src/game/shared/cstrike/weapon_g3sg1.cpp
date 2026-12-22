@@ -163,6 +163,9 @@ void CWeaponG3SG1::PrimaryAttack()
 	CCSPlayer *pPlayer = GetPlayerOwner();
 	if ( !pPlayer )
 		return;
+
+	// v34 computes the spread from the accuracy before this shot updates it
+	const float flSpread = GetInaccuracy();
 	
 	// Mark the time of this shot and determine the accuracy modifier based on the last shot fired...
 	m_flAccuracy = 0.55 + (0.3) * (gpGlobals->curtime - m_flLastFire);	
@@ -172,7 +175,7 @@ void CWeaponG3SG1::PrimaryAttack()
 
 	m_flLastFire = gpGlobals->curtime;
 
-	if ( !CSBaseGunFire( GetCSWpnData().m_flCycleTime, Primary_Mode ) )
+	if ( !CSBaseGunFire( GetCSWpnData().m_flCycleTime, Primary_Mode, flSpread ) )
 		return;
 
 	// Adjust the punch angle.

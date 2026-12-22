@@ -1,28 +1,41 @@
 # CS:S v34 Client
 [![GitHub Actions Status](https://github.com/sl1mshady-cs/cssv34-client/actions/workflows/build.yml/badge.svg)](https://github.com/sl1mshady-cs/cssv34-client/actions/workflows/build.yml)
 
-This project is aimed to make [nillerusr's source engine](https://github.com/nillerusr/source-engine) compatible with CS:S v34 servers and allow cross-platform play.
+Fork of [nillerusr's source engine](https://github.com/nillerusr/source-engine) patched to work with CS:S v34 servers.
 
-**Don't use it for commercial purposes.**
-
-This project is using waf buildsystem. If you have waf-related questions look https://waf.io/book
+**For non-commercial use only.**
 
 Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/releases)
 
 ---
 
+# Supported platforms:
+
+| Platform      | Status         |
+|---------------|-----------------|
+| Windows-x86   | ✅ Supported   |
+| Windows-amd64 | ✅ Supported   |
+| Windows-arm   | ❌ Unsupported |
+| armeabi-v7a   | ✅ Supported   |
+| arm64-v8a     | ✅ Supported   |
+| Debian 13     | ✅ Supported   |
+| Fedora 45     | ✅ Supported   |
+| Ubuntu        | ⚠️ Not tested  |
+
+**For linux users: Nouveau has issues with ToGL, installing nvidia-driver is recommended.**
+
+---
+
 # Features:
-- Android (arm64-v8a, armeabi-v7a), Windows (x86, x64), Linux (i386, amd64; **not tested**) support
 - Modern toolchains support
-- Fixed many undefined behaviours
-- Touch support( even on windows/linux/osx )
+- Fixed many undefined behaviours and bugs
+- Touch support(even on windows/linux/osx)
 - VTF 7.5 support
 - PBR support
 - bsp v19-v21 support( bsp v21 support is partial, portal 2 and csgo maps works fine )
 - mdl v46-49 support
 - Removed useless/unnecessary dependencies
-- New code from [CS:GO 2019 leak](https://github.com/rusherr-c/csgo-src)
-- Fixed many bugs
+- Features from [CS:GO 2019 leak](https://github.com/rusherr-c/csgo-src)
 - Serverbrowser works without steam
 
 ---
@@ -31,13 +44,11 @@ Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/relea
 Read [CONTRIBUTING.md](https://github.com/sl1mshady-cs/cssv34-client/blob/master/CONTRIBUTING.md)
 
 # How to Build?
-
-Read [Build Instructions](https://github.com/sl1mshady-cs/cssv34-client/blob/master/.github/docs/building-engine.md)
+Read [Build Instructions](https://github.com/sl1mshady-cs/cssv34-client/blob/master/BUILDING.md)
 
 ---
 
 # How to Run?
-
 - Content can be downloaded from releases tab: [Game and Dedicated Server Content](https://github.com/sl1mshady-cs/cssv34-client/releases/tag/content-v1.0)
 - Unpack this content into the output folder that you configurated.
 - Run hl2_launcher.exe with `-game cstrike` (you can create .bat file for it)
