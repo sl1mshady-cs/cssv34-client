@@ -3,12 +3,24 @@
 #include <string>
 #include <unordered_map>
 
+#ifdef _WIN32
 #ifndef _WINSOCKAPI_
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #endif
-
 #pragma comment(lib, "ws2_32.lib")
+using SocketHandle = SOCKET;
+constexpr SocketHandle INVALID_SOCKET_HANDLE = INVALID_SOCKET;
+#else
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+#include <fcntl.h>
+using SocketHandle = int;
+constexpr SocketHandle INVALID_SOCKET_HANDLE = -1;
+#endif
 
 constexpr int PUID_MAX_LEN = 33;
 
@@ -46,7 +58,7 @@ public:
 private:
 	void SendPacket(const MapperPacket& pkt);
 
-	SOCKET m_Socket = INVALID_SOCKET;
+	SocketHandle m_Socket = INVALID_SOCKET_HANDLE;
 	sockaddr_in m_ServerAddr{};
 	bool m_bInitialized = false;
 
