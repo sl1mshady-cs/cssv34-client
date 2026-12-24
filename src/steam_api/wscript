@@ -42,11 +42,6 @@ def build(bld):
         'steamclient/serverlist/servermanager.cpp',
         'steamclient/serverlist/servermaster.cpp',
         'steamclient/serverlist/socket.cpp',
-
-        'steamclient/networking/eos_networking.cpp',
-        'steamclient/networking/eos_avatar.cpp',
-        'steamclient/networking/eos_packet_handler.cpp',
-        'steamclient/networking/eos_puid_mapper.cpp',
     ]
 
     includes = [
@@ -70,6 +65,13 @@ def build(bld):
     eos_enabled = ('REVEMU_NO_EOS' not in bld.env.DEFINES) and bool(bld.env.LIB_EOS)
     if eos_enabled:
         libs += ['EOS']
+        source += [
+            'steamclient/networking/eos_networking.cpp',
+            'steamclient/networking/eos_avatar.cpp',
+            'steamclient/networking/eos_packet_handler.cpp',
+            'steamclient/networking/eos_puid_mapper.cpp',
+        ]
+        defines += ["REVEMU_ENABLE_EOS"]
     else:
         Logs.info('[EOS] EOS linking disabled')
 
