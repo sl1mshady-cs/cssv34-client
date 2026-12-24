@@ -38,13 +38,13 @@ void CSteamUtils::SetAvatarFile(const char* av)
 {
 #ifdef REVEMU_ENABLE_EOS
 	avatar.SetLocalAvatarFromFile(av);
-	strcpy_s(m_szAvatarFile, sizeof(m_szAvatarFile), av);
+	V_strncpy(m_szAvatarFile, av, sizeof(m_szAvatarFile));
 #endif
 }
 
 void CSteamUtils::GetAvatarFile(char* avatar, int maxsize)
 {
 #ifdef REVEMU_ENABLE_EOS
-	strcpy_s(avatar, maxsize, m_szAvatarFile);
+	V_strncpy(avatar, m_szAvatarFile, maxsize);
 #endif
 }
