@@ -410,7 +410,7 @@ def check_eos(conf):
     lib_name = None
 
     if conf.env.DEST_OS == 'android':
-        abi_map = {'arm64': 'arm64-v8a', 'x86_64': 'x86_64'}
+        abi_map = {'aarch64': 'arm64-v8a', 'x86_64': 'x86_64'}
         abi = abi_map.get(conf.env.DEST_CPU)
         if not abi:
             conf.fatal('Unknown Android ABI: %s' % conf.env.DEST_CPU)
