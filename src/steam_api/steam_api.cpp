@@ -13,6 +13,10 @@
 #include "steamclient.h"
 #include "logging.h"
 #include "minidump.h"
+#include "steamclient/networking/eos_networking.h"
+#include "steamclient/networking/eos_packet_handler.h"
+#include "steamclient/networking/eos_puid_mapper.h"
+#include "steamclient/networking/eos_avatar.h"
 
 extern int S_CALLTYPE steam_startup();
 extern int S_CALLTYPE steam_shutdown();
@@ -133,12 +137,12 @@ S_API ISteamClient* S_CALLTYPE SteamClient() {
 
 S_API ISteamUser* S_CALLTYPE SteamUser() { return g_pSteamUser; }
 S_API ISteamFriends* S_CALLTYPE SteamFriends() { return g_pSteamFriends; }
-S_API ISteamUtils* S_CALLTYPE SteamUtils() { return nullptr; }
+S_API ISteamUtils* S_CALLTYPE SteamUtils() { return g_pSteamUtils; }
 S_API ISteamMatchmaking* S_CALLTYPE SteamMatchmaking() { return g_pSteamMatchMaking; }
 S_API void* S_CALLTYPE SteamMasterServerUpdater() { return nullptr; }
 S_API ISteamUserStats* S_CALLTYPE SteamUserStats() { return nullptr; }
 S_API ISteamApps* S_CALLTYPE SteamApps() { return g_pSteamApps; }
-S_API ISteamNetworking* S_CALLTYPE SteamNetworking() { return nullptr; }
+S_API ISteamNetworking* S_CALLTYPE SteamNetworking() { return g_pSteamNetworking; }
 S_API ISteamMatchmakingServers* S_CALLTYPE SteamMatchmakingServers() { return g_pSteamMatchMakingServers; }
 S_API ISteamRemoteStorage* S_CALLTYPE SteamRemoteStorage() { return nullptr; }
 S_API ISteamScreenshots* S_CALLTYPE SteamScreenshots() { return nullptr; }
@@ -153,9 +157,26 @@ S_API ISteamHTMLSurface* S_CALLTYPE SteamHTMLSurface() { return nullptr; }
 S_API ISteamInventory* S_CALLTYPE SteamInventory() { return nullptr; }
 S_API ISteamVideo* S_CALLTYPE SteamVideo() { return nullptr; }
 
-S_API void S_CALLTYPE SteamAPI_RunCallbacks() { 
+S_API void S_CALLTYPE SteamAPI_RunCallbacks() {
 	// todo real callbacks
 	g_pSteamMatchMakingServers->RunFrame();
+	eosnet.Tick();
+	receiver.Tick();
+	g_PUIDMapper.Update();
+	avatar.Tick();
+
+	// Логируем статус EOS только при его изменении
+	static int s_LastEOSLoggedIn = -1; // -1 = ещё не логировали
+	const int curEOSLoggedIn = eosnet.IsLoggedIn() ? 1 : 0;
+	if (curEOSLoggedIn != s_LastEOSLoggedIn)
+	{
+		s_LastEOSLoggedIn = curEOSLoggedIn;
+		if (curEOSLoggedIn == 1)
+		{
+			g_PUIDMapper.RegisterMapping(SteamUser()->GetSteamID().ConvertToUint64(), eosnet.GetLocalPUID().c_str());
+		}
+		Msg("EOS status: %i\n", curEOSLoggedIn);
+	}
 
 	g_pSteamClient->RunCallbacks(true, false);
 }
@@ -208,7 +229,7 @@ S_API void S_CALLTYPE SteamAPI_SetBreakpadAppID(uint32 unAppID) { }
 //---------------------------------------------------------//
 
 S_API ISteamGameServer* S_CALLTYPE SteamGameServer() { return g_pSteamGameServer; }
-S_API ISteamUtils* S_CALLTYPE SteamGameServerUtils() { return nullptr; }
+S_API ISteamUtils* S_CALLTYPE SteamGameServerUtils() { return g_pSteamUtils; }
 S_API ISteamNetworking* S_CALLTYPE SteamGameServerNetworking() { return nullptr; }
 S_API ISteamGameServerStats* S_CALLTYPE SteamGameServerStats() { return nullptr; }
 S_API ISteamHTTP* S_CALLTYPE SteamGameServerHTTP() { return nullptr; }

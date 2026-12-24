@@ -15,6 +15,13 @@
 #include "fmtstr.h"
 #include "master.h"
 
+#ifdef VERSION_SAFE_STEAM_API_INTERFACES
+#undef VERSION_SAFE_STEAM_API_INTERFACES
+#endif
+
+#include <steam/steam_api.h>
+#include <steam/isteamnetworking.h>
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -430,7 +437,14 @@ bool NET_StringToAdr ( const char *s, netadr_t *a)
 		Q_memcpy( address, "127.0.0.1", 9 );
 	}
 
-	
+	CSteamID id;
+	id.SetFromString(s, k_EUniverseInvalid);
+	if (id.IsValid())
+	{
+		a->SetFromString(s);
+		return true;
+	}
+
 	if ( !NET_StringToSockaddr (address, &saddr) )
 		return false;
 		
@@ -1651,6 +1665,19 @@ bool NET_ReceiveValidDatagram ( const int sock, netpacket_t * packet )
 	return false;
 }
 
+bool NET_GetSteamNetPacket(netpacket_t* pkt)
+{
+	CSteamID id;
+	uint32 size;
+	if (SteamNetworking()->ReadP2PPacket(pkt->data, NET_MAX_MESSAGE, &size, &id, 0))
+	{
+		pkt->from.SetFromString(id.Render());
+		pkt->size = (int)size;
+		return true;
+	}
+	
+	return false;
+}
 
 netpacket_t *NET_GetPacket (int sock, byte *scratch )
 {
@@ -1681,13 +1708,16 @@ netpacket_t *NET_GetPacket (int sock, byte *scratch )
 			return NULL;
 		}
 
-		// then check UDP data 
-		if ( !NET_ReceiveValidDatagram( sock, &inpacket ) )
+		if ( !NET_GetSteamNetPacket( &inpacket ) )
 		{
-			// at last check if the lag system has a packet for us
-			if ( !NET_LagPacket (false, &inpacket) )
+			// then check UDP data 
+			if ( !NET_ReceiveValidDatagram( sock, &inpacket ) )
 			{
-				return NULL;	// we don't have any new packet
+				// at last check if the lag system has a packet for us
+				if ( !NET_LagPacket (false, &inpacket) )
+				{
+					return NULL;	// we don't have any new packet
+				}
 			}
 		}
 	}
@@ -2374,6 +2404,11 @@ int NET_SendPacket ( INetChannel *chan, int sock,  const netadr_t &to, const uns
 	VPROF_BUDGET( "NET_SendPacket", VPROF_BUDGETGROUP_OTHER_NETWORKING );
 	ETWSendPacket( to.ToString() , length , 0 , 0 );
 
+	if (to.GetType() == NA_STEAMNET)
+	{
+		return SteamNetworking()->SendP2PPacket(to.GetSteamID(), data, length, EP2PSend::k_EP2PSendUnreliable, 0);
+	}
+	
 	int		ret;
 	struct sockaddr	addr;
 	int		net_socket;

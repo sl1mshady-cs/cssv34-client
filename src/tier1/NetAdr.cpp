@@ -50,6 +50,14 @@ bool netadr_t::CompareAdr (const netadr_t &a, bool onlyBase) const
 			return true;
 	}
 
+	if ( type == NA_STEAMNET )
+	{
+		if (id.ConvertToUint64() == a.GetSteamID().ConvertToUint64())
+		{
+			return true;
+		}
+	}
+
 	return false;
 }
 
@@ -127,6 +135,10 @@ void netadr_t::ToString( char *pchBuffer, uint32 unBufferSize, bool onlyBase ) c
 	else if (type == NA_BROADCAST)
 	{
 		V_strncpy( pchBuffer, "broadcast", unBufferSize );
+	}
+	else if (type == NA_STEAMNET)
+	{
+		V_strncpy( pchBuffer, id.Render(), unBufferSize );
 	}
 	else if (type == NA_IP)
 	{
@@ -263,9 +275,18 @@ void netadr_t::SetPort(unsigned short newport)
 	port = BigShort( newport );
 }
 
+
 bool netadr_t::SetFromString( const char *pch, bool bUseDNS )
 {
 	Clear();
+
+	id.SetFromString(pch, k_EUniverseInvalid);
+	if (id.IsValid())
+	{
+		type = NA_STEAMNET;
+		return true;
+	}
+
 	type = NA_IP;
 
 	Assert( pch );		// invalid to call this with NULL pointer; fix your code bug!

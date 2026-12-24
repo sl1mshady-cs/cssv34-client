@@ -5,10 +5,13 @@
 #include "steamclient/steammatchmaking.h"
 #include "steamclient/steammatchmakingservers.h"
 #include "steamclient/steamuser.h"
+#include "steamclient/steamutils.h"
+#include "steamclient/steamnet.h"
 
 /*
 * Just a stub for multiple interfaces that we dont have
 * but engine wants to use
+* todo: remove this stupid undefined behavior?
 */
 struct interface_stub_t {
 	virtual void vf0() {}
@@ -74,7 +77,7 @@ public:
 	}
 	virtual ISteamUtils* GetISteamUtils(HSteamPipe hSteamPipe, const char* pchVersion) 
 	{ 
-		return (ISteamUtils * )m_interfaceStub;
+		return g_pSteamUtils;
 	}
 	virtual ISteamMatchmaking* GetISteamMatchmaking(HSteamUser hSteamUser, HSteamPipe hSteamPipe, const char* pchVersion) 
 	{
@@ -108,7 +111,7 @@ public:
 
 	virtual ISteamNetworking* GetISteamNetworking(HSteamUser hSteamUser, HSteamPipe hSteamPipe, const char* pchVersion) 
 	{
-		return 0;
+		return g_pSteamNetworking;
 	}
 	virtual ISteamRemoteStorage* GetISteamRemoteStorage(HSteamUser hSteamuser, HSteamPipe hSteamPipe, const char* pchVersion)
 	{

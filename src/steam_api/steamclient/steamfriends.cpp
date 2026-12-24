@@ -4,6 +4,11 @@
 #include "steamfriends.h"
 #include "logging.h"
 
+#include "steamclient/networking/eos_networking.h"
+#include "steamclient/networking/eos_packet_handler.h"
+#include "steamclient/networking/eos_puid_mapper.h"
+#include "steamclient/networking/eos_avatar.h"
+
 extern CLoggingFile* Logger;
 
 //-----------------------------------------------------------------------------
@@ -260,17 +265,30 @@ void CSteamFriends::SetPlayedWith(CSteamID steamIDUserPlayedWith) {}
 void CSteamFriends::ActivateGameOverlayInviteDialog(CSteamID steamIDLobby) {}
 
 // gets the small (32x32) avatar of the current user, which is a handle to be used in IClientUtils::GetImageRGBA(), or 0 if none set
-int CSteamFriends::GetSmallFriendAvatar(CSteamID steamIDFriend) { return 0; }
+int CSteamFriends::GetSmallFriendAvatar(CSteamID steamIDFriend) {
+	const char* puid = g_PUIDMapper.GetPUID(steamIDFriend.ConvertToUint64());
+	return avatar.GetAvatar(EAvatarSize::AvatarSize32x32, puid);
+}
 
 // gets the medium (64x64) avatar of the current user, which is a handle to be used in IClientUtils::GetImageRGBA(), or 0 if none set
-int CSteamFriends::GetMediumFriendAvatar(CSteamID steamIDFriend) { return 0; }
+int CSteamFriends::GetMediumFriendAvatar(CSteamID steamIDFriend) {
+	const char* puid = g_PUIDMapper.GetPUID(steamIDFriend.ConvertToUint64());
+	return avatar.GetAvatar(EAvatarSize::AvatarSize64x64, puid);
+}
 
 // gets the large (184x184) avatar of the current user, which is a handle to be used in IClientUtils::GetImageRGBA(), or 0 if none set
 // returns -1 if this image has yet to be loaded, in this case wait for a AvatarImageLoaded_t callback and then call this again
-int CSteamFriends::GetLargeFriendAvatar(CSteamID steamIDFriend) { return 0; }
+int CSteamFriends::GetLargeFriendAvatar(CSteamID steamIDFriend) {
+	const char* puid = g_PUIDMapper.GetPUID(steamIDFriend.ConvertToUint64());
+	return avatar.GetAvatar(EAvatarSize::AvatarSize184x184, puid);
+}
 
 // requests information about a user - persona name & avatar
-bool CSteamFriends::RequestUserInformation(CSteamID steamIDUser, bool bRequireNameOnly) { return false; }
+bool CSteamFriends::RequestUserInformation(CSteamID steamIDUser, bool bRequireNameOnly) {
+	const char* puid = g_PUIDMapper.GetPUID(steamIDUser.ConvertToUint64());
+	return avatar.Request(puid);
+	//return false;
+}
 
 // requests information about a clan officer list
 SteamAPICall_t CSteamFriends::RequestClanOfficerList(CSteamID steamIDClan)

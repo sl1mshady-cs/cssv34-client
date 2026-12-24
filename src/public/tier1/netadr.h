@@ -13,6 +13,8 @@
 #endif
 
 #include "tier0/platform.h"
+#include <steam/steamclientpublic.h>
+
 #undef SetPort
 
 class bf_read;
@@ -24,6 +26,7 @@ typedef enum
 	NA_LOOPBACK,
 	NA_BROADCAST,
 	NA_IP,
+	NA_STEAMNET,
 } netadrtype_t;
 
 typedef struct netadr_s
@@ -80,6 +83,8 @@ public:
 	bool	Unserialize( bf_read &readBuf );
 	bool	Serialize( bf_write &writeBuf );
 
+	CSteamID GetSteamID() const { return id; }
+
 	bool operator==(const netadr_s &netadr) const {return ( CompareAdr( netadr ) );}
 	bool operator!=(const netadr_s &netadr) const {return !( CompareAdr( netadr ) );}
 	bool operator<(const netadr_s &netadr) const;
@@ -89,6 +94,8 @@ public:	// members are public to avoid to much changes
 	netadrtype_t	type;
 	unsigned char	ip[4];
 	unsigned short	port;
+
+	CSteamID id;
 } netadr_t;
 
 

@@ -16,13 +16,18 @@
 #include "tier0/dbg.h"
 #include "tier1/convar.h"
 
+#include "steamclient/networking/eos_networking.h"
+#include "steamclient/networking/eos_avatar.h"
+#include "steamclient/networking/eos_packet_handler.h"
+#include "steamclient/networking/eos_puid_mapper.h"
+
 ////////////////////////////////////////////////////////////////
 /* GLOBALS */
 
 char g_chName[50];
 char g_chLang[20];
 char g_pchServerBrowser[255];
-char g_chMasterServer[255] = "144.31.238.180:10205";
+char g_chMasterServer[255] = "91.218.230.217:27011";
 bool g_bLogging = true;
 CLoggingFile* Logger;
 
@@ -36,7 +41,7 @@ DEFINE_LOGGING_CHANNEL_NO_TAGS(LOG_REVEMU, "rev-emu", 0, LS_MESSAGE, Color(250, 
 
 CON_COMMAND(rev_print_steamid, "Prints SteamID")
 {
-    Log_Msg(LOG_REVEMU, "Your SteamID: %s (%s)", g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
+    Log_Msg(LOG_REVEMU, "Your SteamID: %s (%s)\n", g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
 }
 
 /*
@@ -247,6 +252,15 @@ bool check_timedout(std::chrono::high_resolution_clock::time_point old, double t
 	return false;
 }
 
+void OnAvatarChanged(IConVar* var, const char* pOldValue, float flOldValue)
+{
+    ConVar* v2 = static_cast<ConVar*>(var);
+    SteamUtils()->SetAvatarFile(v2->GetString());
+    Log_Msg(LOG_REVEMU, "Updating avatar...\n");
+}
+
+static ConVar rev_avatar_file("rev_avatar_file", "avatar.png", FCVAR_ARCHIVE, "Set the profile avatar", OnAvatarChanged);
+
 ////////////////////////////////////////////////////////////////
 
 /*
@@ -291,6 +305,21 @@ int S_CALLTYPE steam_startup()
 	Logger->Write("Startup\n");
 	Logger->Write("Logged on as %s: %s <%s>\n", g_chName, g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
 
+    CEOSNetConfig cfg;
+    cfg.ProductId = "45ff32a5559f42f9a55b9681e8216db7";
+    cfg.SandboxId = "dc25a3bda71149828da2988f9bac5eb1";
+    cfg.DeploymentId = "8a4b4ef977a2452cbe71b2a8076106af";
+    cfg.ClientId = "xyza7891j0bcd4hGV1xaLqQPU6qLDN0W";
+    cfg.ClientSecret = "VflYmbaZuvEkRPvW6TfbEZav7rvaq9TumyOQYCnc4jM";
+    cfg.EncryptionKey = "9b334a1fdac227c71622564fc60b48493ab079d93e8338c3f932e9f582e6387e";
+    cfg.DefaultSocketName = "socket";
+    cfg.DisplayName = "unnamed";
+    eosnet.Initialize(cfg);
+    avatar.Initialize();
+    g_PUIDMapper.Initialize("78.154.103.37", 10232);
+
+    SteamUtils()->SetAvatarFile("avatar.png");
+
 	return 1;
 }
 
@@ -302,6 +331,9 @@ int S_CALLTYPE steam_shutdown()
 	if (!bSteamStartup)
 		return 0;
 	
+    avatar.Shutdown();
+    eosnet.Shutdown();
+
 	Logger->Write("Shutdown\n");
 	if (Logger)
 		delete Logger;

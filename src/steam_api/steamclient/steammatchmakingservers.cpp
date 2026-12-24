@@ -12,6 +12,11 @@ CSteamMatchMakingServers::CSteamMatchMakingServers(class SteamCallbacks* callbac
 		m_pRequests[i] = new ListRequest();
 		m_pRequests[i]->type = eInvalidServer;
 	}
+
+	for (int i = 0; i < 6; ++i)
+	{
+		m_pServerList[i] = nullptr;
+	}
 }
 
 CSteamMatchMakingServers::~CSteamMatchMakingServers()

@@ -9,6 +9,8 @@ CSteamGameServer* g_pSteamGameServer = 0;
 CSteamMatchMaking* g_pSteamMatchMaking = 0;
 CSteamMatchMakingServers* g_pSteamMatchMakingServers = 0;
 CSteamUser* g_pSteamUser = 0;
+CSteamUtils* g_pSteamUtils = 0;
+CSteamNet* g_pSteamNetworking = 0;
 
 bool cb_run_active = false;
 uint64 last_cb_run = 0;
@@ -34,6 +36,8 @@ CSteamClient::CSteamClient()
 	g_pSteamMatchMaking = new CSteamMatchMaking();
 	g_pSteamMatchMakingServers = new CSteamMatchMakingServers(callbacks_client);
 	g_pSteamUser = new CSteamUser(callbacks_client);
+    g_pSteamUtils = new CSteamUtils();
+    g_pSteamNetworking = new CSteamNet();
 
 	m_pszVersion = 0;
 	m_bInitialized = true;
