@@ -16,10 +16,12 @@
 #include "tier0/dbg.h"
 #include "tier1/convar.h"
 
+#ifdef REVEMU_ENABLE_EOS
 #include "steamclient/networking/eos_networking.h"
 #include "steamclient/networking/eos_avatar.h"
 #include "steamclient/networking/eos_packet_handler.h"
 #include "steamclient/networking/eos_puid_mapper.h"
+#endif
 
 ////////////////////////////////////////////////////////////////
 /* GLOBALS */
@@ -252,6 +254,7 @@ bool check_timedout(std::chrono::high_resolution_clock::time_point old, double t
 	return false;
 }
 
+#ifdef REVEMU_ENABLE_EOS
 void OnAvatarChanged(IConVar* var, const char* pOldValue, float flOldValue)
 {
     ConVar* v2 = static_cast<ConVar*>(var);
@@ -260,7 +263,7 @@ void OnAvatarChanged(IConVar* var, const char* pOldValue, float flOldValue)
 }
 
 static ConVar rev_avatar_file("rev_avatar_file", "avatar.png", FCVAR_ARCHIVE, "Set the profile avatar", OnAvatarChanged);
-
+#endif
 ////////////////////////////////////////////////////////////////
 
 /*
@@ -305,6 +308,7 @@ int S_CALLTYPE steam_startup()
 	Logger->Write("Startup\n");
 	Logger->Write("Logged on as %s: %s <%s>\n", g_chName, g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
 
+#ifdef REVEMU_ENABLE_EOS
     CEOSNetConfig cfg;
     cfg.ProductId = "45ff32a5559f42f9a55b9681e8216db7";
     cfg.SandboxId = "dc25a3bda71149828da2988f9bac5eb1";
@@ -319,6 +323,7 @@ int S_CALLTYPE steam_startup()
     g_PUIDMapper.Initialize("78.154.103.37", 10232);
 
     SteamUtils()->SetAvatarFile("avatar.png");
+#endif
 
 	return 1;
 }

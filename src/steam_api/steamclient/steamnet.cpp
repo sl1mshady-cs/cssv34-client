@@ -1,12 +1,17 @@
 #include "steamnet.h"
+
+#ifdef REVEMU_ENABLE_EOS
 #include "networking/eos_puid_mapper.h"
 #include "networking/eos_avatar.h"
 #include "networking/eos_networking.h"
 #include "networking/eos_packet_handler.h"
+#endif
+
 #include <cstring>
 #include <algorithm>
 #include <tier1/convar.h>
 
+#ifdef REVEMU_ENABLE_EOS
 ConVar rev_debug_steamnet("rev_debug_steamnet", "1", 0, "Debug SteamNetworking");
 
 const char* SendResultToString(ESendResult res)
@@ -74,3 +79,14 @@ bool CSteamNet::ReadP2PPacket(void* pubDest, uint32 cubDest, uint32* pcubMsgSize
 
 	return false;
 }
+#else
+bool CSteamNet::SendP2PPacket(CSteamID steamIDRemote, const void* pubData, uint32 cubData, EP2PSend eP2PSendType, int nChannel)
+{
+	return false;
+}
+
+bool CSteamNet::ReadP2PPacket(void* pubDest, uint32 cubDest, uint32* pcubMsgSize, CSteamID* psteamIDRemote, int nChannel)
+{
+	return false;
+}
+#endif

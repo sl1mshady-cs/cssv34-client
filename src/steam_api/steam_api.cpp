@@ -13,10 +13,13 @@
 #include "steamclient.h"
 #include "logging.h"
 #include "minidump.h"
+
+#ifdef REVEMU_ENABLE_EOS
 #include "steamclient/networking/eos_networking.h"
 #include "steamclient/networking/eos_packet_handler.h"
 #include "steamclient/networking/eos_puid_mapper.h"
 #include "steamclient/networking/eos_avatar.h"
+#endif
 
 extern int S_CALLTYPE steam_startup();
 extern int S_CALLTYPE steam_shutdown();
@@ -160,11 +163,11 @@ S_API ISteamVideo* S_CALLTYPE SteamVideo() { return nullptr; }
 S_API void S_CALLTYPE SteamAPI_RunCallbacks() {
 	// todo real callbacks
 	g_pSteamMatchMakingServers->RunFrame();
+#ifdef REVEMU_ENABLE_EOS
 	eosnet.Tick();
 	receiver.Tick();
 	g_PUIDMapper.Update();
 	avatar.Tick();
-
 	// Логируем статус EOS только при его изменении
 	static int s_LastEOSLoggedIn = -1; // -1 = ещё не логировали
 	const int curEOSLoggedIn = eosnet.IsLoggedIn() ? 1 : 0;
@@ -177,6 +180,7 @@ S_API void S_CALLTYPE SteamAPI_RunCallbacks() {
 		}
 		Msg("EOS status: %i\n", curEOSLoggedIn);
 	}
+#endif
 
 	g_pSteamClient->RunCallbacks(true, false);
 }

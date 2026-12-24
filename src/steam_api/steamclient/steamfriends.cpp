@@ -4,10 +4,12 @@
 #include "steamfriends.h"
 #include "logging.h"
 
+#ifdef REVEMU_ENABLE_EOS
 #include "steamclient/networking/eos_networking.h"
 #include "steamclient/networking/eos_packet_handler.h"
 #include "steamclient/networking/eos_puid_mapper.h"
 #include "steamclient/networking/eos_avatar.h"
+#endif
 
 extern CLoggingFile* Logger;
 
@@ -266,28 +268,43 @@ void CSteamFriends::ActivateGameOverlayInviteDialog(CSteamID steamIDLobby) {}
 
 // gets the small (32x32) avatar of the current user, which is a handle to be used in IClientUtils::GetImageRGBA(), or 0 if none set
 int CSteamFriends::GetSmallFriendAvatar(CSteamID steamIDFriend) {
+#ifdef REVEMU_ENABLE_EOS
 	const char* puid = g_PUIDMapper.GetPUID(steamIDFriend.ConvertToUint64());
 	return avatar.GetAvatar(EAvatarSize::AvatarSize32x32, puid);
+#else
+	return -1;
+#endif
 }
 
 // gets the medium (64x64) avatar of the current user, which is a handle to be used in IClientUtils::GetImageRGBA(), or 0 if none set
 int CSteamFriends::GetMediumFriendAvatar(CSteamID steamIDFriend) {
+#ifdef REVEMU_ENABLE_EOS
 	const char* puid = g_PUIDMapper.GetPUID(steamIDFriend.ConvertToUint64());
 	return avatar.GetAvatar(EAvatarSize::AvatarSize64x64, puid);
+#else
+	return -1;
+#endif
 }
 
 // gets the large (184x184) avatar of the current user, which is a handle to be used in IClientUtils::GetImageRGBA(), or 0 if none set
 // returns -1 if this image has yet to be loaded, in this case wait for a AvatarImageLoaded_t callback and then call this again
 int CSteamFriends::GetLargeFriendAvatar(CSteamID steamIDFriend) {
+#ifdef REVEMU_ENABLE_EOS
 	const char* puid = g_PUIDMapper.GetPUID(steamIDFriend.ConvertToUint64());
 	return avatar.GetAvatar(EAvatarSize::AvatarSize184x184, puid);
+#else
+	return -1;
+#endif
 }
 
 // requests information about a user - persona name & avatar
 bool CSteamFriends::RequestUserInformation(CSteamID steamIDUser, bool bRequireNameOnly) {
+#ifdef REVEMU_ENABLE_EOS
 	const char* puid = g_PUIDMapper.GetPUID(steamIDUser.ConvertToUint64());
 	return avatar.Request(puid);
-	//return false;
+#else
+	return false;
+#endif
 }
 
 // requests information about a clan officer list
