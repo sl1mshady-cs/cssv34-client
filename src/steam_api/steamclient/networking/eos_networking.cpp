@@ -1,5 +1,12 @@
 #include "eos_networking.h"
 
+#ifdef __ANDROID__
+#include <Android/eos_android.h>
+#include <jni.h>
+#include <SDL.h>
+#include <sys/stat.h>
+#endif
+
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -47,6 +54,28 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     if (m_bInitialized)
         return true;
 
+#ifdef __ANDROID__
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_AndroidGetActivity());
+    JavaVM* vm = nullptr;
+    if (env && env->GetJavaVM(&vm) == JNI_OK && vm && activity)
+    {
+        EOS_Android_InitializeOptions AndroidInitOpts = {};
+        AndroidInitOpts.ApiVersion = EOS_ANDROID_INITIALIZEOPTIONS_API_LATEST;
+        AndroidInitOpts.VM = vm;
+        AndroidInitOpts.OptionalInternalDirectory = SDL_AndroidGetInternalStoragePath();
+        AndroidInitOpts.OptionalExternalDirectory = SDL_AndroidGetExternalStoragePath();
+
+        EOS_EResult ares = EOS_Android_Initialize(&AndroidInitOpts);
+        if (ares != EOS_EResult::EOS_Success && ares != EOS_EResult::EOS_AlreadyConfigured)
+        {
+            EOS_LOG("Initialize: EOS_Android_Initialize failed (%s)", ResultToString(ares));
+        }
+    }
+    if (activity && env)
+        env->DeleteLocalRef(activity);
+#endif
+
     if (config.ProductId.empty() || config.SandboxId.empty() ||
         config.DeploymentId.empty() || config.ClientId.empty() ||
         config.ClientSecret.empty())
@@ -79,6 +108,16 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     PlatformOpts.bIsServer = false;
     PlatformOpts.EncryptionKey = m_Config.EncryptionKey.c_str();
 
+#ifdef __ANDROID__
+    std::string cacheDir;
+    if (const char* internalPath = SDL_AndroidGetInternalStoragePath())
+    {
+        cacheDir = std::string(internalPath) + "/eos_cache";
+        mkdir(cacheDir.c_str(), 0755);
+        PlatformOpts.CacheDirectory = cacheDir.c_str();
+    }
+#endif
+
     m_Platform = EOS_Platform_Create(&PlatformOpts);
     if (!m_Platform)
     {
@@ -100,7 +139,12 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
 
     EOS_Connect_CreateDeviceIdOptions DevOpts = {};
     DevOpts.ApiVersion = EOS_CONNECT_CREATEDEVICEID_API_LATEST;
+#ifdef __ANDROID__
+    DevOpts.DeviceModel = "Android";
+#else
     DevOpts.DeviceModel = "PC";
+#endif
+
     EOS_Connect_CreateDeviceId(m_HConnect, &DevOpts, this, OnCreateDeviceId);
 
     return true;
