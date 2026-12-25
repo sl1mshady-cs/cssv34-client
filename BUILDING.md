@@ -1,4 +1,4 @@
-# Building cssv34-client
+# Building cssv34-client (NOTE: needs some tests, build commands not tested)
 ---
 
 ## 1. Clone the repository
