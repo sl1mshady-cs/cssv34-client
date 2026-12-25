@@ -9,12 +9,6 @@ target_sources(client PRIVATE
     in_touch.cpp
     replay/replaycamera.cpp
     replay/cdll_replay.cpp
-    hudmanager/uihudmgr.cpp
-    hudmanager/hud_radar.cpp
-    hudmanager/hud_health.cpp
-    hudmanager/hud_roundtimer.cpp
-    hudmanager/hud_account.cpp
-    hudmanager/hud_scoreboard.cpp
     game_controls/slideshowpanel.cpp
     ../../common/movieobjects/timeutils.cpp
     hl2/C_Func_Monitor.cpp
@@ -1067,8 +1061,6 @@ target_compile_definitions(client PRIVATE
     CLIENT_DLL
     VECTOR
     VERSION_SAFE_STEAM_API_INTERFACES
-    strncpy=use_Q_strncpy_instead
-    _snprintf=use_Q_snprintf_instead
 )
 
 if(WIN32)
@@ -1138,7 +1130,6 @@ target_link_libraries(client PRIVATE
     steam_api
     bitmap
     vtf
-    rmlui
     ${RT_LIBRARY}
     ${ZLIB_LIBRARY}
 )
@@ -1146,5 +1137,16 @@ target_link_libraries(client PRIVATE
 if(WIN32)
     target_link_libraries(client PRIVATE
         ${USER32_LIBRARY}
+    )
+endif()
+
+install(TARGETS client
+    RUNTIME DESTINATION "${GAMES}/bin"
+    LIBRARY DESTINATION "${GAMES}/bin"
+)
+if(MSVC)
+    install(FILES "$<TARGET_PDB_FILE:client>"
+        DESTINATION "${GAMES}/bin"
+        OPTIONAL
     )
 endif()

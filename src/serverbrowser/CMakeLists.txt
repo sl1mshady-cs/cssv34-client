@@ -7,6 +7,7 @@ add_library(ServerBrowser SHARED)
 
 target_sources(ServerBrowser PRIVATE
     BaseGamesPage.cpp
+    CustomGames.cpp
     DialogAddServer.cpp
     DialogGameInfo.cpp
     DialogServerPassword.cpp
@@ -23,6 +24,7 @@ target_sources(ServerBrowser PRIVATE
     QuickListPanel.cpp
     ../public/vgui_controls/vgui_controls.cpp
     ../common/ServerBrowser/blacklisted_server_manager.cpp
+    ../common/steamid.cpp
     ../public/tier0/memoverride.cpp
 )
 
@@ -50,4 +52,10 @@ target_link_libraries(ServerBrowser PRIVATE
     vstdlib
     steam_api
 )
+
+if(WIN32)
+    target_link_libraries(ServerBrowser PRIVATE
+        ${WS2_32_LIBRARY}
+    )
+endif()
 

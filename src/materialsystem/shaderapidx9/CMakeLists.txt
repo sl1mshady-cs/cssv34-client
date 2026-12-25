@@ -61,10 +61,15 @@ target_link_libraries(shaderapidx9 PRIVATE
     tier1
     tier2
     vstdlib
-    togl
     bitmap
     mathlib
 )
+
+if(TOGLES)
+    target_link_libraries(shaderapidx9 PRIVATE togles)
+elseif(GL)
+    target_link_libraries(shaderapidx9 PRIVATE togl)
+endif()
 
 if(ANDROID)
     target_link_libraries(shaderapidx9 PRIVATE

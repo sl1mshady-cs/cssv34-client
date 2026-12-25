@@ -45,15 +45,22 @@ target_link_libraries(launcher PRIVATE
     vstdlib
     steam_api
     appframework
-    ${SDL2_LIBRARY}
-    togl
     ${UNWIND_LIBRARY}
 )
+
+if(SDL)
+    target_link_libraries(launcher PRIVATE ${SDL2_LIBRARY})
+endif()
+
+if(GL)
+    target_link_libraries(launcher PRIVATE togl)
+endif()
 
 if(WIN32)
     target_link_libraries(launcher PRIVATE
         ${USER32_LIBRARY}
         ${OLE32_LIBRARY}
         ${SHELL32_LIBRARY}
+        ${WS2_32_LIBRARY}
     )
 endif()

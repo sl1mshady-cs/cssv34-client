@@ -303,6 +303,19 @@ if(NOT DEDICATED)
         vgui_vprofpanel.cpp
         toolframework.cpp
     )
+    if(WIN32)
+        target_sources(engine PRIVATE
+            audio/snd_dev_direct.cpp
+            audio/snd_dev_wave.cpp
+            audio/voice_mixer_controls.cpp
+            audio/voice_record_dsound.cpp
+        )
+    else()
+        target_sources(engine PRIVATE
+            sys_stubwind.cpp
+        )
+    endif()
+
     if(NOT WIN32)
         target_sources(engine PRIVATE
             audio/voice_mixer_controls_openal.cpp
@@ -382,6 +395,7 @@ if(NOT ANDROID)
             ${DSOUND_LIBRARY}
             ${DXGUID_LIBRARY}
             ${GDI32_LIBRARY}
+            ${WS2_32_LIBRARY}
             bzip2
         )
     endif()

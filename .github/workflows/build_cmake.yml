@@ -1,0 +1,492 @@
+name: Build
+
+on: [push, workflow_dispatch, pull_request]
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-x86:
+    name: Win32 Build
+    runs-on: windows-latest
+    timeout-minutes: 300
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      shell: pwsh
+      run: |
+        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
+        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
+        Remove-Item eos-sdk-tmp -Recurse -Force
+
+    - name: Set up MSVC environment
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x86
+
+    - name: Configure & Build (CMake)
+      shell: pwsh
+      run: |
+        $outDir = (Resolve-Path .).Path + "\game\win32"
+        cmake -S src -B src/build -G Ninja `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DTARGET32=ON `
+          -DSPEEX=ON `
+          -DOPUS=ON `
+          -DGAMES=cstrike `
+          -DDISABLE_WARNS=ON `
+          -DAUTO_INSTALL_ON_BUILD=OFF `
+          -DGAME_INSTALL_DIR="$outDir" `
+          -DCMAKE_INSTALL_PREFIX="$outDir"
+
+        cmake --build src/build --parallel
+        cmake --install src/build --config Release
+
+    - name: Pack game and debug symbols
+      shell: pwsh
+      run: |
+        cd src
+        New-Item -ItemType Directory -Force pdb | Out-Null
+        Get-ChildItem build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
+        Get-ChildItem pdb | Format-Table Name, Length
+        7z a -mx9 cssv34_win32_pdb.7z .\pdb\*
+        7z a -tzip cssv34_win32_optimized.zip ..\game\win32\*
+        cd ..
+
+    - name: Upload Win32 PDBs
+      uses: actions/upload-artifact@v4
+      with:
+        name: Win32 Release PDBs
+        path: src/cssv34_win32_pdb.7z
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload Win32 Release
+      uses: actions/upload-artifact@v4
+      with:
+        name: Win32 Release
+        path: src/cssv34_win32_optimized.zip
+        if-no-files-found: error
+        retention-days: 7
+
+  build-windows-amd64:
+    name: Win64 Build
+    runs-on: windows-latest
+    timeout-minutes: 300
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      shell: pwsh
+      run: |
+        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
+        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
+        Remove-Item eos-sdk-tmp -Recurse -Force
+
+    - name: Set up MSVC environment
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Rebuild libjpeg, libpng, speex for LTO
+      shell: pwsh
+      run: |
+        cd src
+        $ErrorActionPreference = 'Stop'
+        $root = $PWD.Path
+        $out  = "$root\lib\win32\amd64"
+        $cf   = @('/nologo','/c','/O2','/MT','/GL','/W0','/DNDEBUG','/D_CRT_SECURE_NO_WARNINGS')
+        function Build-Lib([string]$name, [string[]]$srcs, [string[]]$extra) {
+          $obj = "$root\ltolibs\$name"
+          New-Item -ItemType Directory -Force $obj | Out-Null
+          & cl @cf @extra "/Fo$obj\" @srcs
+          if ($LASTEXITCODE -ne 0) { throw "cl failed for $name" }
+          $objs = (Get-ChildItem "$obj\*.obj").FullName
+          & lib /nologo /LTCG "/OUT:$out\$name.lib" @objs
+          if ($LASTEXITCODE -ne 0) { throw "lib failed for $name" }
+        }
+
+        $j = "$root\thirdparty\libjpeg"
+        $jsrc = 'jmemnobs jaricom jcapimin jcapistd jcarith jccoefct jccolor jcdctmgr jchuff jcinit jcmainct jcmarker jcmaster jcomapi jcparam jcprepct jcsample jctrans jdapimin jdapistd jdarith jdatadst jdatasrc jdcoefct jdcolor jddctmgr jdhuff jdinput jdmainct jdmarker jdmaster jdmerge jdpostct jdsample jdtrans jerror jfdctflt jfdctfst jfdctint jidctflt jidctfst jidctint jquant1 jquant2 jutils jmemmgr'.Split(' ') | ForEach-Object { "$j\$_.c" }
+        Build-Lib 'libjpeg' $jsrc @("/I$j")
+
+        $p = "$root\thirdparty\libpng"
+        $psrc = 'png pngerror pngget pngmem pngpread pngread pngrio pngrtran pngrutil pngset pngtrans pngwio pngwrite pngwtran pngwutil'.Split(' ') | ForEach-Object { "$p\$_.c" }
+        Build-Lib 'libpng' $psrc @("/I$p", "/I$root\thirdparty\zlib")
+
+        Invoke-WebRequest 'https://github.com/xiph/speex/archive/refs/tags/Speex-1.2.1.tar.gz' -OutFile "$root\speex.tgz"
+        tar -xzf "$root\speex.tgz" -C "$root\ltolibs"
+        $s = "$root\ltolibs\speex-Speex-1.2.1"
+        Copy-Item "$root\engine\voice_codecs\speex\speex\speex_config_types.h" "$s\include\speex\" -Force
+        $ssrc = (Get-ChildItem "$s\libspeex\*.c" | Where-Object { $_.Name -notlike 'test*' }).FullName
+        Build-Lib 'speex' $ssrc @('/DHAVE_CONFIG_H', "/I$s\win32", "/I$s\include", "/I$s\libspeex")
+        cd ..
+
+    - name: Configure & Build (CMake + LTO)
+      shell: pwsh
+      run: |
+        $outDir = (Resolve-Path .).Path + "\game\win64"
+        cmake -S src -B src/build -G Ninja `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON `
+          -DSPEEX=ON `
+          -DOPUS=ON `
+          -DGAMES=cstrike `
+          -DDISABLE_WARNS=ON `
+          -DAUTO_INSTALL_ON_BUILD=OFF `
+          -DGAME_INSTALL_DIR="$outDir" `
+          -DCMAKE_INSTALL_PREFIX="$outDir"
+
+        cmake --build src/build --parallel
+        cmake --install src/build --config Release
+
+    - name: Pack game and debug symbols
+      shell: pwsh
+      run: |
+        cd src
+        New-Item -ItemType Directory -Force pdb | Out-Null
+        Get-ChildItem build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
+        Get-ChildItem pdb | Format-Table Name, Length
+        7z a -mx9 cssv34_win64_pdb.7z .\pdb\*
+        7z a -tzip cssv34_win64_optimized.zip ..\game\win64\*
+        cd ..
+
+    - name: Upload Win64 PDBs
+      uses: actions/upload-artifact@v4
+      with:
+        name: Win64 Release PDBs
+        path: src/cssv34_win64_pdb.7z
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload Win64 Release
+      uses: actions/upload-artifact@v4
+      with:
+        name: Win64 Release
+        path: src/cssv34_win64_optimized.zip
+        if-no-files-found: error
+        retention-days: 7
+
+  build-android-armv7a:
+    name: Android armeabi-v7a Build
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      run: |
+        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
+        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
+        rm -rf eos-sdk-tmp
+
+    - name: Install Ninja & NDK r27d
+      run: |
+        sudo apt-get update && sudo apt-get install -y ninja-build
+        wget -q https://google.com -O ndk.zip
+        unzip -q ndk.zip
+
+    - name: Configure & Build (CMake Android armeabi-v7a)
+      run: |
+        OUT_DIR="$PWD/game/android_armv7a"
+        NDK_DIR="$PWD/android-ndk-r27d"
+        cmake -S src -B src/build -G Ninja \
+          -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+          -DANDROID_ABI=armeabi-v7a \
+          -DANDROID_PLATFORM=android-23 \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DTOGLES=ON \
+          -DSPEEX=ON \
+          -DOPUS=ON \
+          -DGAMES=cstrike \
+          -DDISABLE_WARNS=ON \
+          -DAUTO_INSTALL_ON_BUILD=OFF \
+          -DGAME_INSTALL_DIR="$OUT_DIR" \
+          -DCMAKE_INSTALL_PREFIX="$OUT_DIR"
+
+        cmake --build src/build -j$(nproc)
+        cmake --install src/build
+
+    - name: Upload Android armv7a artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: android_armv7a_release
+        path: game/android_armv7a
+        if-no-files-found: error
+        retention-days: 7
+
+  build-android-arm64:
+    name: Android arm64-v8a Build
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      run: |
+        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
+        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
+        rm -rf eos-sdk-tmp
+
+    - name: Install Ninja & NDK r27d
+      run: |
+        sudo apt-get update && sudo apt-get install -y ninja-build
+        wget -q https://google.com -O ndk.zip
+        unzip -q ndk.zip
+
+    - name: Configure & Build (CMake Android arm64-v8a)
+      run: |
+        OUT_DIR="$PWD/game/android_arm64"
+        NDK_DIR="$PWD/android-ndk-r27d"
+        cmake -S src -B src/build -G Ninja \
+          -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+          -DANDROID_ABI=arm64-v8a \
+          -DANDROID_PLATFORM=android-23 \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DTOGLES=ON \
+          -DSPEEX=ON \
+          -DOPUS=ON \
+          -DGAMES=cstrike \
+          -DDISABLE_WARNS=ON \
+          -DAUTO_INSTALL_ON_BUILD=OFF \
+          -DGAME_INSTALL_DIR="$OUT_DIR" \
+          -DCMAKE_INSTALL_PREFIX="$OUT_DIR"
+
+        cmake --build src/build -j$(nproc)
+        cmake --install src/build
+
+    - name: Upload Android arm64 artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: android_arm64_release
+        path: game/android_arm64
+        if-no-files-found: error
+        retention-days: 7
+
+  build-linux-srcds:
+    name: Linux amd64 SRCDS Build
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      run: |
+        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
+        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
+        rm -rf eos-sdk-tmp
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build libopus-dev libspeex-dev libopenal-dev \
+          libpng-dev libjpeg-dev libfreetype6-dev libfontconfig1-dev \
+          libcurl4-gnutls-dev libsdl2-dev zlib1g-dev libbz2-dev libedit-dev
+
+    - name: Configure & Build (CMake Linux SRCDS)
+      run: |
+        OUT_DIR="$PWD/game/linux_srcds"
+        cmake -S src -B src/build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DDEDICATED=ON \
+          -DGAMES=cstrike \
+          -DDISABLE_WARNS=ON \
+          -DAUTO_INSTALL_ON_BUILD=OFF \
+          -DGAME_INSTALL_DIR="$OUT_DIR" \
+          -DCMAKE_INSTALL_PREFIX="$OUT_DIR"
+
+        cmake --build src/build -j$(nproc)
+        cmake --install src/build
+
+    - name: Upload Linux SRCDS artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: linux_srcds_release
+        path: game/linux_srcds
+        if-no-files-found: error
+        retention-days: 7
+
+  build-windows-srcds:
+    name: Windows amd64 SRCDS Build
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      shell: pwsh
+      run: |
+        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
+        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
+        Remove-Item eos-sdk-tmp -Recurse -Force
+
+    - name: Set up MSVC environment
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Configure & Build (CMake Windows SRCDS)
+      shell: pwsh
+      run: |
+        $outDir = (Resolve-Path .).Path + "\game\windows_srcds"
+        cmake -S src -B src/build -G Ninja `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DDEDICATED=ON `
+          -DSPEEX=ON `
+          -DOPUS=ON `
+          -DGAMES=cstrike `
+          -DDISABLE_WARNS=ON `
+          -DAUTO_INSTALL_ON_BUILD=OFF `
+          -DGAME_INSTALL_DIR="$outDir" `
+          -DCMAKE_INSTALL_PREFIX="$outDir"
+
+        cmake --build src/build --parallel
+        cmake --install src/build --config Release
+
+    - name: Upload Windows SRCDS artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: windows_srcds_release
+        path: game/windows_srcds
+        if-no-files-found: error
+        retention-days: 7
+
+  release:
+    needs: [build-windows-x86, build-windows-amd64, build-android-armv7a, build-android-arm64, build-linux-srcds, build-windows-srcds]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Download Windows x86 artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: Win32 Release
+        path: release_files
+
+    - name: Download Windows x86 PDBs
+      uses: actions/download-artifact@v4
+      with:
+        name: Win32 Release PDBs
+        path: release_files
+
+    - name: Download Windows x64 artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: Win64 Release
+        path: release_files
+
+    - name: Download Windows x64 PDBs
+      uses: actions/download-artifact@v4
+      with:
+        name: Win64 Release PDBs
+        path: release_files
+
+    - name: Download Android armv7a artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: android_armv7a_release
+        path: release_files
+
+    - name: Download Android arm64 artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: android_arm64_release
+        path: release_files
+
+    - name: Download Linux x64 SRCDS artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: linux_srcds_release
+        path: release_files
+
+    - name: Download Windows SRCDS artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: windows_srcds_release
+        path: release_files
+
+    - name: Pack Android and Linux builds
+      run: |
+        cd release_files
+        zip -r cssv34_android_armv7a.zip android_armv7a
+        zip -r cssv34_android_arm64.zip android_arm64
+        zip -r cssv34_linux_srcds.zip linux_srcds
+        zip -r cssv34_windows_srcds.zip windows_srcds
+
+    - name: Publish release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ github.ref_name }}
+        name: ${{ github.ref_name }}
+        files: |
+          release_files/cssv34_win64_optimized.zip
+          release_files/cssv34_win64_pdb.7z
+          release_files/cssv34_win32_optimized.zip
+          release_files/cssv34_win32_pdb.7z
+          release_files/cssv34_android_armv7a.zip
+          release_files/cssv34_android_arm64.zip
+          release_files/cssv34_linux_srcds.zip
+          release_files/cssv34_windows_srcds.zip

@@ -24,32 +24,42 @@
 extern int S_CALLTYPE steam_startup();
 extern int S_CALLTYPE steam_shutdown();
 
-/*--*/	CSteamClient* g_pSteamClient = 0;				// main SteamClient object pointer, not exported
-S_API	ISteamClient* g_pSteamClientGameServer = 0;		// global exported ClientGameServer interface
+CSteamClient* g_pSteamClient = nullptr;
+S_API ISteamClient* g_pSteamClientGameServer = nullptr;
 
 static double g_flLastInitTime;
 std::recursive_mutex global_mutex{}; // global mutex used everywhere
 
 //---------------------------------------------------------//
 
-// This actually creates only one instance of CSteamClient.
 CSteamClient* CreateClientInterface(const char* version)
 {
 	std::lock_guard<std::recursive_mutex> lock(global_mutex);
-	static CSteamClient* s_client_interface;
 
-	if (!s_client_interface)
-		s_client_interface = new CSteamClient();
+	if (!g_pSteamClient)
+		g_pSteamClient = new CSteamClient();
 
-	s_client_interface->m_pszVersion = version;
-
-	return s_client_interface;
+	g_pSteamClient->m_pszVersion = version;
+	return g_pSteamClient;
 }
 
-// lool does delete only...
-void DestroyClientInterface(ISteamClient* client_interface) 
+void DestroyClientInterface(ISteamClient* client_interface)
 {
-	delete client_interface;
+	std::lock_guard<std::recursive_mutex> lock(global_mutex);
+
+	if (!client_interface)
+		return;
+
+	if (client_interface == g_pSteamClient)
+	{
+		delete g_pSteamClient;
+		g_pSteamClient = nullptr;
+		g_pSteamClientGameServer = nullptr;
+	}
+	else if (client_interface == g_pSteamClientGameServer)
+	{
+		g_pSteamClientGameServer = nullptr;
+	}
 }
 
 S_API bool S_CALLTYPE SteamAPI_Init() 
@@ -83,7 +93,7 @@ S_API bool S_CALLTYPE SteamAPI_InitSafe() {
 	return SteamAPI_Init();
 }
 
-S_API void S_CALLTYPE SteamAPI_Shutdown() 
+S_API void S_CALLTYPE SteamAPI_Shutdown()
 {
 	std::lock_guard<std::recursive_mutex> lock(global_mutex);
 
@@ -91,8 +101,16 @@ S_API void S_CALLTYPE SteamAPI_Shutdown()
 	if (Plat_FloatTime() - g_flLastInitTime < 10.0f)
 		return;
 
-	DestroyClientInterface(g_pSteamClient);
-	DestroyClientInterface(g_pSteamClientGameServer);
+	if (g_pSteamClient != nullptr) {
+		DestroyClientInterface(g_pSteamClient);
+		g_pSteamClient = nullptr;
+	}
+
+	// double free
+	if (g_pSteamClientGameServer != nullptr) {
+		DestroyClientInterface(g_pSteamClientGameServer);
+		g_pSteamClientGameServer = nullptr;
+	}
 	g_flLastInitTime = 0.0f;
 	steam_shutdown();
 }
@@ -188,11 +206,15 @@ S_API void S_CALLTYPE SteamAPI_RunCallbacks() {
 // TODO: Internal functions used by the utility CCallback objects to receive callbacks
 S_API void S_CALLTYPE SteamAPI_RegisterCallback(class CCallbackBase* pCallback, int iCallback) 
 {
+	if (!g_pSteamClient) return; // nothing to register
+
 	std::lock_guard<std::recursive_mutex> lock(global_mutex);
 	g_pSteamClient->RegisterCallback(pCallback, iCallback);
 }
 S_API void S_CALLTYPE SteamAPI_UnregisterCallback(class CCallbackBase* pCallback) 
 {
+	if (!g_pSteamClient) return; // nothing to unregister
+
 	std::lock_guard<std::recursive_mutex> lock(global_mutex);
 	g_pSteamClient->UnregisterCallback(pCallback);
 }
@@ -200,12 +222,16 @@ S_API void S_CALLTYPE SteamAPI_UnregisterCallback(class CCallbackBase* pCallback
 S_API void S_CALLTYPE SteamAPI_RegisterCallResult(class CCallbackBase* pCallback, 
 	SteamAPICall_t hAPICall)
 {
+	if (!g_pSteamClient) return; // nothing to register
+
 	std::lock_guard<std::recursive_mutex> lock(global_mutex);
 	g_pSteamClient->RegisterCallResult(pCallback, hAPICall);
 }
 S_API void S_CALLTYPE SteamAPI_UnregisterCallResult(class CCallbackBase* pCallback, 
 	SteamAPICall_t hAPICall) 
 {
+	if (!g_pSteamClient) return; // nothing to unregister
+
 	std::lock_guard<std::recursive_mutex> lock(global_mutex);
 	g_pSteamClient->UnregisterCallResult(pCallback, hAPICall);
 }

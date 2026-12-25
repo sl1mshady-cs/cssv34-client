@@ -1245,5 +1245,17 @@ target_link_libraries(server PRIVATE
 if(WIN32)
     target_link_libraries(server PRIVATE
         ${USER32_LIBRARY}
+        ${WS2_32_LIBRARY}
+    )
+endif()
+
+install(TARGETS client
+    RUNTIME DESTINATION "${GAMES}/bin"
+    LIBRARY DESTINATION "${GAMES}/bin"
+)
+if(MSVC)
+    install(FILES "$<TARGET_PDB_FILE:client>"
+        DESTINATION "${GAMES}/bin"
+        OPTIONAL
     )
 endif()

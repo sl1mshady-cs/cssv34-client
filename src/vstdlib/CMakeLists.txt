@@ -24,8 +24,14 @@ if(WIN32)
             coroutine_win64.masm
             GetStackPtr64.masm
         )
+        set_source_files_properties(
+            coroutine_win64.masm
+            GetStackPtr64.masm
+            PROPERTIES LANGUAGE ASM_MASM
+        )
     endif()
 endif()
+
 target_include_directories(vstdlib PRIVATE
     .
     ../public
