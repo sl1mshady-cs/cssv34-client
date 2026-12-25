@@ -13,10 +13,10 @@ Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/relea
 
 | Platform      | Status         |
 |---------------|-----------------|
-| Windows-x86   | ✅ Supported   |
+| Windows-x86   | ⚠️ Legacy      |
 | Windows-amd64 | ✅ Supported   |
-| Windows-arm   | ❌ Unsupported |
-| armeabi-v7a   | ✅ Supported   |
+| Windows-arm   | ⚠️ Not tested  |
+| armeabi-v7a   | ⚠️ Legacy      |
 | arm64-v8a     | ✅ Supported   |
 | Debian 13     | ✅ Supported   |
 | Fedora 45     | ✅ Supported   |
@@ -36,7 +36,7 @@ Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/relea
 - mdl v46-49 support
 - Removed useless/unnecessary dependencies
 - Features from [CS:GO 2019 leak](https://github.com/rusherr-c/csgo-src)
-- Serverbrowser works without steam
+- RevEmu 9.83 support (almost working ServerBrowser, P2P support)
 
 ---
 
