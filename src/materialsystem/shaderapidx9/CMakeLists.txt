@@ -65,10 +65,10 @@ target_link_libraries(shaderapidx9 PRIVATE
     mathlib
 )
 
-if(TOGLES)
-    target_link_libraries(shaderapidx9 PRIVATE togles)
-elseif(GL)
-    target_link_libraries(shaderapidx9 PRIVATE togl)
+if(TOGLES OR GL)
+    target_link_libraries(shaderapidx9 PRIVATE
+        togl
+    )
 endif()
 
 if(ANDROID)
