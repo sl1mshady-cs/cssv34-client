@@ -335,10 +335,10 @@ int S_CALLTYPE steam_shutdown()
 {
 	if (!bSteamStartup)
 		return 0;
-	
+#ifdef REVEMU_ENABLE_EOS
     avatar.Shutdown();
     eosnet.Shutdown();
-
+#endif
 	Logger->Write("Shutdown\n");
 	if (Logger)
 		delete Logger;
