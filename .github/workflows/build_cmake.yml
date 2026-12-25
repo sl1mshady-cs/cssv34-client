@@ -6,81 +6,6 @@ permissions:
   contents: write
 
 jobs:
-  build-windows-x86:
-    name: Win32 Build
-    runs-on: windows-latest
-    timeout-minutes: 300
-
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        submodules: recursive
-
-    - name: Checkout EOS SDK (private mirror)
-      uses: actions/checkout@v4
-      with:
-        repository: sl1mshady-cs/eos-sdk-private-mirror
-        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
-        path: eos-sdk-tmp
-        persist-credentials: false
-
-    - name: Move EOS SDK to src/common
-      shell: pwsh
-      run: |
-        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
-        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
-        Remove-Item eos-sdk-tmp -Recurse -Force
-
-    - name: Set up MSVC environment
-      uses: ilammy/msvc-dev-cmd@v1
-      with:
-        arch: x86
-
-    - name: Configure & Build (CMake)
-      shell: pwsh
-      run: |
-        $outDir = (Resolve-Path .).Path + "\game\win32"
-        cmake -S src -B src/build -G Ninja `
-          -DCMAKE_BUILD_TYPE=Release `
-          -DTARGET32=ON `
-          -DSPEEX=ON `
-          -DOPUS=ON `
-          -DGAMES=cstrike `
-          -DDISABLE_WARNS=ON `
-          -DAUTO_INSTALL_ON_BUILD=OFF `
-          -DGAME_INSTALL_DIR="$outDir" `
-          -DCMAKE_INSTALL_PREFIX="$outDir"
-
-        cmake --build src/build --parallel
-        cmake --install src/build --config Release
-
-    - name: Pack game and debug symbols
-      shell: pwsh
-      run: |
-        cd src
-        New-Item -ItemType Directory -Force pdb | Out-Null
-        Get-ChildItem build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
-        Get-ChildItem pdb | Format-Table Name, Length
-        7z a -mx9 cssv34_win32_pdb.7z .\pdb\*
-        7z a -tzip cssv34_win32_optimized.zip ..\game\win32\*
-        cd ..
-
-    - name: Upload Win32 PDBs
-      uses: actions/upload-artifact@v4
-      with:
-        name: Win32 Release PDBs
-        path: src/cssv34_win32_pdb.7z
-        if-no-files-found: error
-        retention-days: 7
-
-    - name: Upload Win32 Release
-      uses: actions/upload-artifact@v4
-      with:
-        name: Win32 Release
-        path: src/cssv34_win32_optimized.zip
-        if-no-files-found: error
-        retention-days: 7
-
   build-windows-amd64:
     name: Win64 Build
     runs-on: windows-latest
@@ -137,7 +62,7 @@ jobs:
         $psrc = 'png pngerror pngget pngmem pngpread pngread pngrio pngrtran pngrutil pngset pngtrans pngwio pngwrite pngwtran pngwutil'.Split(' ') | ForEach-Object { "$p\$_.c" }
         Build-Lib 'libpng' $psrc @("/I$p", "/I$root\thirdparty\zlib")
 
-        Invoke-WebRequest 'https://github.com/xiph/speex/archive/refs/tags/Speex-1.2.1.tar.gz' -OutFile "$root\speex.tgz"
+        Invoke-WebRequest 'https://github.com' -OutFile "$root\speex.tgz"
         tar -xzf "$root\speex.tgz" -C "$root\ltolibs"
         $s = "$root\ltolibs\speex-Speex-1.2.1"
         Copy-Item "$root\engine\voice_codecs\speex\speex\speex_config_types.h" "$s\include\speex\" -Force
@@ -168,35 +93,76 @@ jobs:
         cmake --install src/build --config Release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    - name: Pack game and debug symbols
+    - name: Prepare game and debug symbols
       shell: pwsh
       run: |
-        cd src
-        New-Item -ItemType Directory -Force pdb | Out-Null
-        Get-ChildItem build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
-        Get-ChildItem pdb | Format-Table Name, Length
-        7z a -mx9 cssv34_win64_pdb.7z .\pdb\*
-        7z a -tzip cssv34_win64_optimized.zip ..\game\win64\*
-        cd ..
+        New-Item -ItemType Directory -Force src\pdb | Out-Null
+        Get-ChildItem src\build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName src\pdb\ -Force }
+        Get-ChildItem game\win64 -Recurse -Filter *.pdb | Remove-Item -Force
+        Get-ChildItem src\pdb | Format-Table Name, Length
 
     - name: Upload Win64 PDBs
       uses: actions/upload-artifact@v4
       with:
-        name: Win64 Release PDBs
-        path: src/cssv34_win64_pdb.7z
+        name: cssv34_win64_pdb
+        path: src/pdb
         if-no-files-found: error
         retention-days: 7
 
     - name: Upload Win64 Release
       uses: actions/upload-artifact@v4
       with:
-        name: Win64 Release
-        path: src/cssv34_win64_optimized.zip
+        name: cssv34_win64_optimized
+        path: game/win64
         if-no-files-found: error
         retention-days: 7
 
-  build-android-armv7a:
-    name: Android armeabi-v7a Build
+  build-windows-tools:
+    name: Windows amd64 Tools Build
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Set up MSVC environment
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Configure & Build (CMake Windows Tools)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $outDir = (Resolve-Path .).Path + "\game\windows_tools"
+        cmake -S src -B src/build -G Ninja `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DTOOLS=ON `
+          -DDISABLE_WARNS=ON `
+          -DAUTO_INSTALL_ON_BUILD=OFF `
+          -DGAME_INSTALL_DIR="$outDir" `
+          -DCMAKE_INSTALL_PREFIX="$outDir"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        cmake --build src/build --parallel
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        cmake --install src/build --config Release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        Get-ChildItem game\windows_tools -Recurse -Filter *.pdb | Remove-Item -Force
+
+    - name: Upload Windows Tools artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: cssv34_windows_tools
+        path: game/windows_tools
+        if-no-files-found: error
+        retention-days: 7
+
+  build-linux-tools:
+    name: Linux amd64 Tools Build
     runs-on: ubuntu-latest
 
     steps:
@@ -204,35 +170,17 @@ jobs:
       with:
         submodules: recursive
 
-    - name: Checkout EOS SDK (private mirror)
-      uses: actions/checkout@v4
-      with:
-        repository: sl1mshady-cs/eos-sdk-private-mirror
-        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
-        path: eos-sdk-tmp
-        persist-credentials: false
-
-    - name: Move EOS SDK to src/common
+    - name: Install dependencies
       run: |
-        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
-        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
-        rm -rf eos-sdk-tmp
+        sudo apt-get update
+        sudo apt-get install -y ninja-build zlib1g-dev
 
-    - name: Install Ninja
-      run: sudo apt-get update && sudo apt-get install -y ninja-build
-
-    - name: Configure & Build (CMake Android armeabi-v7a)
+    - name: Configure & Build (CMake Linux Tools)
       run: |
-        OUT_DIR="$PWD/game/android_armv7a"
+        OUT_DIR="$PWD/game/linux_tools"
         cmake -S src -B src/build -G Ninja \
-          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
-          -DANDROID_ABI=armeabi-v7a \
-          -DANDROID_PLATFORM=android-23 \
           -DCMAKE_BUILD_TYPE=Release \
-          -DTOGLES=ON \
-          -DSPEEX=ON \
-          -DOPUS=ON \
-          -DGAMES=cstrike \
+          -DTOOLS=ON \
           -DDISABLE_WARNS=ON \
           -DAUTO_INSTALL_ON_BUILD=OFF \
           -DGAME_INSTALL_DIR="$OUT_DIR" \
@@ -241,11 +189,11 @@ jobs:
         cmake --build src/build -j$(nproc)
         cmake --install src/build
 
-    - name: Upload Android armv7a artifact
+    - name: Upload Linux Tools artifact
       uses: actions/upload-artifact@v4
       with:
-        name: android_armv7a_release
-        path: game/android_armv7a
+        name: cssv34_linux_tools
+        path: game/linux_tools
         if-no-files-found: error
         retention-days: 7
 
@@ -298,7 +246,7 @@ jobs:
     - name: Upload Android arm64 artifact
       uses: actions/upload-artifact@v4
       with:
-        name: android_arm64_release
+        name: cssv34_android_arm64
         path: game/android_arm64
         if-no-files-found: error
         retention-days: 7
@@ -351,7 +299,7 @@ jobs:
     - name: Upload Linux SRCDS artifact
       uses: actions/upload-artifact@v4
       with:
-        name: linux_srcds_release
+        name: cssv34_linux_srcds
         path: game/linux_srcds
         if-no-files-found: error
         retention-days: 7
@@ -388,6 +336,7 @@ jobs:
     - name: Configure & Build (CMake Windows SRCDS)
       shell: pwsh
       run: |
+        $ErrorActionPreference = 'Stop'
         $outDir = (Resolve-Path .).Path + "\game\windows_srcds"
         cmake -S src -B src/build -G Ninja `
           -DCMAKE_BUILD_TYPE=Release `
@@ -399,79 +348,46 @@ jobs:
           -DAUTO_INSTALL_ON_BUILD=OFF `
           -DGAME_INSTALL_DIR="$outDir" `
           -DCMAKE_INSTALL_PREFIX="$outDir"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         cmake --build src/build --parallel
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
         cmake --install src/build --config Release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        Get-ChildItem game\windows_srcds -Recurse -Filter *.pdb | Remove-Item -Force
 
     - name: Upload Windows SRCDS artifact
       uses: actions/upload-artifact@v4
       with:
-        name: windows_srcds_release
+        name: cssv34_windows_srcds
         path: game/windows_srcds
         if-no-files-found: error
         retention-days: 7
 
   release:
-    needs: [build-windows-x86, build-windows-amd64, build-android-armv7a, build-android-arm64, build-linux-srcds, build-windows-srcds]
+    needs: [build-windows-amd64, build-windows-tools, build-linux-tools, build-android-arm64, build-linux-srcds, build-windows-srcds]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
     steps:
-    - name: Download Windows x86 artifacts
+    - name: Download all artifacts
       uses: actions/download-artifact@v4
       with:
-        name: Win32 Release
         path: release_files
 
-    - name: Download Windows x86 PDBs
-      uses: actions/download-artifact@v4
-      with:
-        name: Win32 Release PDBs
-        path: release_files
-
-    - name: Download Windows x64 artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: Win64 Release
-        path: release_files
-
-    - name: Download Windows x64 PDBs
-      uses: actions/download-artifact@v4
-      with:
-        name: Win64 Release PDBs
-        path: release_files
-
-    - name: Download Android armv7a artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: android_armv7a_release
-        path: release_files
-
-    - name: Download Android arm64 artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: android_arm64_release
-        path: release_files
-
-    - name: Download Linux x64 SRCDS artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: linux_srcds_release
-        path: release_files
-
-    - name: Download Windows SRCDS artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: windows_srcds_release
-        path: release_files
-
-    - name: Pack Android and Linux builds
+    - name: Pack release archives
       run: |
+        sudo apt-get update && sudo apt-get install -y p7zip-full zip
         cd release_files
-        zip -r cssv34_android_armv7a.zip android_armv7a
-        zip -r cssv34_android_arm64.zip android_arm64
-        zip -r cssv34_linux_srcds.zip linux_srcds
-        zip -r cssv34_windows_srcds.zip windows_srcds
+        (cd cssv34_win64_optimized && zip -r ../cssv34_win64_optimized.zip .)
+        (cd cssv34_win64_pdb && 7z a -mx9 ../cssv34_win64_pdb.7z .)
+        (cd cssv34_windows_tools && zip -r ../cssv34_windows_tools.zip .)
+        (cd cssv34_linux_tools && zip -r ../cssv34_linux_tools.zip .)
+        (cd cssv34_android_arm64 && zip -r ../cssv34_android_arm64.zip .)
+        (cd cssv34_linux_srcds && zip -r ../cssv34_linux_srcds.zip .)
+        (cd cssv34_windows_srcds && zip -r ../cssv34_windows_srcds.zip .)
 
     - name: Publish release
       uses: softprops/action-gh-release@v2
@@ -481,9 +397,8 @@ jobs:
         files: |
           release_files/cssv34_win64_optimized.zip
           release_files/cssv34_win64_pdb.7z
-          release_files/cssv34_win32_optimized.zip
-          release_files/cssv34_win32_pdb.7z
-          release_files/cssv34_android_armv7a.zip
+          release_files/cssv34_windows_tools.zip
+          release_files/cssv34_linux_tools.zip
           release_files/cssv34_android_arm64.zip
           release_files/cssv34_linux_srcds.zip
           release_files/cssv34_windows_srcds.zip
