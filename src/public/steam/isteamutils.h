@@ -163,6 +163,10 @@ public:
 	
 	// Sets the inset of the overlay notification from the corner specified by SetOverlayNotificationPosition.
 	virtual void SetOverlayNotificationInset( int nHorizontalInset, int nVerticalInset ) = 0;
+
+	virtual void SetAvatarFile(const char* avatar) = 0;
+
+	virtual void GetAvatarFile(char* avatar, int maxsize) = 0;
 };
 
 #define STEAMUTILS_INTERFACE_VERSION "SteamUtils007"
@@ -203,6 +207,8 @@ struct SteamAPICallCompleted_t
 {
 	enum { k_iCallback = k_iSteamUtilsCallbacks + 3 };
 	SteamAPICall_t m_hAsyncCall;
+	int m_iCallback;
+	uint32 m_cubParam;
 };
 
 

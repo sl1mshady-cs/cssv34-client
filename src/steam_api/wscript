@@ -1,0 +1,91 @@
+#! /usr/bin/env python
+# encoding: utf-8
+
+from waflib import Logs
+import os
+
+top = '.'
+PROJECT_NAME = 'steam_api'
+
+def options(opt):
+    return
+
+def configure(conf):
+    conf.define('STEAM_API_EXPORTS', 1)
+
+def build(bld):
+    source = [
+        'auth.cpp',
+        'steam_api.cpp',
+        'steam.cpp',
+        'steamclient.cpp',
+        'callback_system.cpp',
+        '../common/steamid.cpp',
+        'murmur32.cpp',
+        'vdf.cpp',
+        'logging.cpp',
+
+        'steamclient/gs_clientmsghandler.cpp',
+        'steamclient/steamapps.cpp',
+        'steamclient/steamfriends.cpp',
+        'steamclient/steammatchmaking.cpp',
+        'steamclient/steammatchmakingservers.cpp',
+        'steamclient/steamuser.cpp',
+        'steamclient/steamutils.cpp',
+        'steamclient/steamgameserver.cpp',
+        'steamclient/steamnet.cpp',
+
+        'steamclient/serverlist/masterserver.cpp',
+        'steamclient/serverlist/serverinfo.cpp',
+        'steamclient/serverlist/serverlan.cpp',
+        'steamclient/serverlist/serverlist.cpp',
+        'steamclient/serverlist/servermanager.cpp',
+        'steamclient/serverlist/servermaster.cpp',
+        'steamclient/serverlist/socket.cpp',
+    ]
+
+    includes = [
+        '.',
+        './steamclient',
+        './serverlist',
+        '../common',
+        '../thirdparty',
+        '../public',
+        '../public/steam',
+        '../public/tier0',
+        '../public/tier1',
+    ] + bld.env.INCLUDES_SDL2
+
+    defines = []
+
+    libs = ['tier0', 'tier1', 'tier2', 'BZ2', 'ANDROID_SUPPORT']
+    if bld.env.DEST_OS == 'win32':
+        libs += ['bzip2']
+
+    eos_enabled = ('REVEMU_NO_EOS' not in bld.env.DEFINES) and bool(bld.env.LIB_EOS)
+    if eos_enabled:
+        libs += ['EOS']
+        source += [
+            'steamclient/networking/eos_networking.cpp',
+            'steamclient/networking/eos_avatar.cpp',
+            'steamclient/networking/eos_packet_handler.cpp',
+            'steamclient/networking/eos_puid_mapper.cpp',
+        ]
+        defines += ["REVEMU_ENABLE_EOS"]
+    else:
+        Logs.info('[EOS] EOS linking disabled')
+
+    install_path = None if bld.env.BUILD_SDK else bld.env.LIBDIR
+
+    bld.shlib(
+        source       = source,
+        target       = PROJECT_NAME,
+        name         = PROJECT_NAME,
+        features     = 'c cxx',
+        includes     = includes,
+        defines      = defines,
+        install_path = install_path,
+        use          = libs,
+        subsystem    = bld.env.MSVC_SUBSYSTEM,
+        idx          = bld.get_taskgen_count(),
+    )

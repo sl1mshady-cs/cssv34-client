@@ -55,13 +55,13 @@ void CL_NotifyRPTOfDisconnect( );
 #if !defined( NO_STEAM ) 
 void UpdateNameFromSteamID( IConVar *pConVar, CSteamID *pSteamID )
 {
-#ifndef DEDICATED
+#if !defined( DEDICATED ) && defined( NAME_LOCKED_TO_STEAMID )
 	if ( !pConVar || !pSteamID || !Steam3Client().SteamFriends() )
 		return;
 
 	const char *pszName = Steam3Client().SteamFriends()->GetFriendPersonaName( *pSteamID );
 	pConVar->SetValue( pszName );
-#endif // DEDICATED
+#endif // !DEDICATED && NAME_LOCKED_TO_STEAMID
 }
 
 void SetNameToSteamIDName( IConVar *pConVar )
@@ -531,7 +531,7 @@ void CBaseClientState::SendConnectPacket (int challengeNr, int authProtocol, uin
 	msg.WriteString( GetClientName() );	// Name
 	msg.WriteString( password.GetString() );		// password
 	//msg.WriteString( GetSteamInfIDVersionInfo().szVersionString );	// product version
-//	msg.WriteByte( ( g_pServerPluginHandler->GetNumLoadedPlugins() > 0 ) ? 1 : 0 ); // have any client-side server plug-ins been loaded?
+	//msg.WriteByte( ( g_pServerPluginHandler->GetNumLoadedPlugins() > 0 ) ? 1 : 0 ); // have any client-side server plug-ins been loaded?
 
 	switch ( authProtocol )
 	{
@@ -580,7 +580,23 @@ bool CBaseClientState::PrepareSteamConnectResponse( uint64 unGSSteamID, bool bGS
 		checkAdr.SetIP( net_local_adr.GetIPHostByteOrder() );
 	}
 
-	ticketmgr->WriteTicket(msg);
+#ifndef DEDICATED
+	// now append the steam3 cookie
+	char steam3Cookie[ STEAM_KEYSIZE ];
+	uint32 steam3CookieLen = 0;
+
+	Steam3Client().GetAuthSessionTicket( steam3Cookie, sizeof(steam3Cookie), &steam3CookieLen, checkAdr.GetIPHostByteOrder(), checkAdr.GetPort(), unGSSteamID, bGSSecure );
+	DevMsg(3, "PrepareSteamConnectResponse auth ticket len %u\n", steam3CookieLen);
+	if ( steam3CookieLen == 0 )
+	{
+		COM_ExplainDisconnection( true, "#GameUI_ServerRequireSteam" );
+		Disconnect( "#GameUI_ServerRequireSteam", true );
+		return false;
+	}
+
+	msg.WriteShort( steam3CookieLen );
+	msg.WriteBytes( steam3Cookie, steam3CookieLen );
+#endif
 
 	return true;
 }
@@ -887,19 +903,24 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 							// Blow it off if we are not connected.
 							if ( m_nSignonState == SIGNONSTATE_CHALLENGE )
 							{
+								char keyData[ STEAM_KEYSIZE ];
 								int challenge = msg.ReadLong();
 								int authprotocol = msg.ReadLong();
+								int keysize = 0;
 								uint64 unGSSteamID = 0;
 								bool bGSSecure = false;
-#if 0
+
 								if ( authprotocol == PROTOCOL_STEAM )
 								{
-									if ( msg.ReadShort() != 0 )
+									keysize = msg.ReadShort();
+									if ( keysize <= 0 || keysize > sizeof(keyData) )
 									{
 										Msg( "Invalid Steam key size.\n" );
 										Disconnect( "Invalid Steam key size", true );
 										return false;
 									}
+
+									msg.ReadBytes(keyData, keysize);
 									if ( msg.GetNumBytesLeft() > sizeof(unGSSteamID) ) 
 									{
 										if ( !msg.ReadBytes( &unGSSteamID, sizeof(unGSSteamID) ) )
@@ -911,15 +932,8 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 
 										bGSSecure = ( msg.ReadByte() == 1 );
 									}
-									// The host can disable access to secure servers if you load unsigned code (mods, plugins, hacks)
-									if ( bGSSecure && !Host_IsSecureServerAllowed() )
-									{
-										COM_ExplainDisconnection( true, "#GameUI_ServerInsecure" );
-										Disconnect( "#GameUI_ServerInsecure", true );
-										return false;
-									}
 								}
-#endif
+
 								SendConnectPacket( challenge, authprotocol, unGSSteamID, bGSSecure );
 							}
 							break;
@@ -1755,13 +1769,13 @@ bool CBaseClientState::ProcessGetCvarValue( SVC_GetCvarValue *msg )
 	{
 		if ( pVar->IsFlagSet( FCVAR_HIDDEN_FROM_SERVER ) )
 		{
-			Msg("[GetCvarValue] %s (%d): hidden from server, not sending\n", msg->m_szCvarName, msg->m_iCookie);
+			DevMsg(3, "[GetCvarValue] %s (%d): hidden from server, not sending\n", msg->m_szCvarName, msg->m_iCookie);
 			// This cvar is hidden from server.
 			returnMsg.m_eStatusCode = eQueryCvarValueStatus_CvarNotFound;
 		}
 		else if ( pVar->IsFlagSet( FCVAR_SERVER_CANNOT_QUERY ) )
 		{
-			Msg("[GetCvarValue] %s (%d): protected, not sending\n", msg->m_szCvarName, msg->m_iCookie);
+			DevMsg(3, "[GetCvarValue] %s (%d): protected, not sending\n", msg->m_szCvarName, msg->m_iCookie);
 			// The server isn't allowed to query this.
 			returnMsg.m_eStatusCode = eQueryCvarValueStatus_CvarProtected;
 		}
@@ -1781,24 +1795,24 @@ bool CBaseClientState::ProcessGetCvarValue( SVC_GetCvarValue *msg )
 					Q_snprintf( tempValue, sizeof( tempValue ), "%f", pVar->GetFloat() );
 				}
 				returnMsg.m_szCvarValue = tempValue;
-				Msg("[GetCvarValue] %s (%d): value intact: %s (not as string)\n", msg->m_szCvarName, msg->m_iCookie, tempValue);
+				DevMsg(3, "[GetCvarValue] %s (%d): value intact: %s (not as string)\n", msg->m_szCvarName, msg->m_iCookie, tempValue);
 			}
 			else
 			{
 				// The easy case..
 				returnMsg.m_szCvarValue = pVar->GetString();
-				Msg("[GetCvarValue] %s (%d): value intact: %s (as string)\n", msg->m_szCvarName, msg->m_iCookie, pVar->GetString());
+				DevMsg(3, "[GetCvarValue] %s (%d): value intact: %s (as string)\n", msg->m_szCvarName, msg->m_iCookie, pVar->GetString());
 			}
 		}				
 	}
 	else
 	{
 		if ( g_pCVar->FindCommand( msg->m_szCvarName ) ) {
-			Msg("[GetCvarValue] %s (%d): not a cvar\n", msg->m_szCvarName, msg->m_iCookie);
+			DevMsg(3, "[GetCvarValue] %s (%d): not a cvar\n", msg->m_szCvarName, msg->m_iCookie);
 			returnMsg.m_eStatusCode = eQueryCvarValueStatus_NotACvar; // It's a command, not a cvar.
 		}
 		else {
-			Msg("[GetCvarValue] %s (%d): not found\n", msg->m_szCvarName, msg->m_iCookie);
+			DevMsg(3, "[GetCvarValue] %s (%d): not found\n", msg->m_szCvarName, msg->m_iCookie);
 			returnMsg.m_eStatusCode = eQueryCvarValueStatus_CvarNotFound;
 		}
 	}
@@ -1806,10 +1820,10 @@ bool CBaseClientState::ProcessGetCvarValue( SVC_GetCvarValue *msg )
 	g_pClientModManager->FillRespondCvarValue(msg, returnMsg);
 
 	// Send back.
-	Msg("[GetCvarValue] %s (%d): sending back response\n", msg->m_szCvarName, msg->m_iCookie);
+	DevMsg(3, "[GetCvarValue] %s (%d): sending back response\n", msg->m_szCvarName, msg->m_iCookie);
 	if (!m_NetChannel->SendNetMsg(returnMsg))
 	{
-		Warning("Failed to send CLC_RespondCvarValue\n");
+		DevWarning(3, "Failed to send CLC_RespondCvarValue\n");
 		return false;
 	}
 	return true;

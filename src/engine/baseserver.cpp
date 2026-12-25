@@ -512,7 +512,7 @@ IClient *CBaseServer::ConnectClient ( netadr_t &adr, int protocol, int challenge
 		if ( pSteamGameServer && authProtocol == PROTOCOL_STEAM )
 			pSteamGameServer->SendUserDisconnect( client->m_SteamID ); 
 
-		RejectConnection( adr, clientChallenge, "#GameUI_ServerRejectBanned" );
+		RejectConnection( adr, clientChallenge, "You have been banned from this server.\n" );
 		return NULL;
 	}
 
@@ -664,7 +664,7 @@ bool CBaseServer::ValidInfoChallenge( netadr_t & adr, const char *nugget )
 
 bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 {
-	bf_read& msg = packet->message;	// handy shortcut
+	bf_read msg = packet->message;	// handy shortcut 
 
 	char c = msg.ReadChar();
 
@@ -677,7 +677,8 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 	{
 		case A2S_GETCHALLENGE :
 			{
-				ReplyChallenge( packet->from, 0 );
+				int clientChallenge = msg.ReadLong();
+				ReplyChallenge( packet->from, clientChallenge );
 			}
 
 			break;
@@ -695,11 +696,12 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 				int protocol = msg.ReadLong();
 				int authProtocol = msg.ReadLong();
 				int challengeNr = msg.ReadLong();
+				int clientChallenge = msg.ReadLong();
 
 				// pull the challenge number check early before we do any expensive processing on the connect
 				if ( !CheckChallengeNr( packet->from, challengeNr ) )
 				{
-					RejectConnection( packet->from, 0, "#GameUI_ServerRejectBadChallenge" );
+					RejectConnection( packet->from, clientChallenge, "#GameUI_ServerRejectBadChallenge" );
 					break;
 				}
 
@@ -709,31 +711,25 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 
 				msg.ReadString( name, sizeof(name) );
 				msg.ReadString( password, sizeof(password) );
-				
+
 //				bool bClientPlugins = ( msg.ReadByte() > 0 );
 
-// 				if ( Steam3Server().BSecure() && bClientPlugins )
-// 				{
-// 					RejectConnection( packet->from, "Cannot connect to a secure server while plug-ins are\nloaded on your client\n" );
-//					break;
-// 				}
-
-/*				if ( authProtocol == PROTOCOL_STEAM )
+				if ( authProtocol == PROTOCOL_STEAM )
 				{
 					int keyLen = msg.ReadShort();
 					if ( keyLen < 0 || keyLen > sizeof(cdkey) )
 					{
-						RejectConnection( packet->from, clientChallenge, "#GameUI_ServerRejectBadSteamKey" );
+						RejectConnection( packet->from, clientChallenge, "Invalid Steam key length\n" );
 						break;
 					}
 					msg.ReadBytes( cdkey, keyLen );
 
-					ConnectClient( packet->from, protocol, challengeNr, 0, authProtocol, name, password, cdkey, keyLen );	// cd key is actually a raw encrypted key	
+					ConnectClient( packet->from, protocol, challengeNr, clientChallenge, authProtocol, name, password, cdkey, keyLen );	// cd key is actually a raw encrypted key	
 				}
-				else*/
+				else
 				{
 					msg.ReadString( cdkey, sizeof(cdkey) );
-					ConnectClient( packet->from, protocol, challengeNr, 0, authProtocol, name, password, cdkey, strlen(cdkey) );
+					ConnectClient( packet->from, protocol, challengeNr, clientChallenge, authProtocol, name, password, cdkey, strlen(cdkey) );
 				}
 			}
 
@@ -969,7 +965,8 @@ void CBaseServer::ReplyChallenge(netadr_t &adr, int clientChallenge )
 #if !defined( NO_STEAM ) //#ifndef _XBOX
 	if ( authprotocol == PROTOCOL_STEAM )
 	{
-		msg.WriteShort( 9 ); //  steam2 encryption key not there anymore
+		msg.WriteShort( 1 ); //  steam2 encryption key not there anymore
+		msg.WriteByte( 0 );
 		CSteamID steamID = Steam3Server().GetGSSteamID();
 		uint64 unSteamID = steamID.ConvertToUint64();
 		msg.WriteBytes( &unSteamID, sizeof(unSteamID) );
@@ -1405,7 +1402,7 @@ bool CBaseServer::CheckChallengeType( CBaseClient * client, int nNewUserID, neta
 	// Check protocol ID
 	if ( ( nAuthProtocol <= 0 ) || ( nAuthProtocol > PROTOCOL_LASTVALID ) )
 	{
-		RejectConnection( adr, clientChallenge, "#GameUI_ServerRejectInvalidConnection");
+		RejectConnection( adr, clientChallenge, "Invalid connection.\n");
 		return false;
 	}
 
@@ -1447,24 +1444,24 @@ bool CBaseServer::CheckChallengeType( CBaseClient * client, int nNewUserID, neta
 		client->SetSteamID( CSteamID() ); // set an invalid SteamID
 
 		// Convert raw certificate back into data
-/*		if ( cbCookie <= 0 || cbCookie >= STEAM_KEYSIZE )
+		if ( cbCookie <= 0 || cbCookie >= STEAM_KEYSIZE )
 		{
-			RejectConnection( adr, clientChallenge, "#GameUI_ServerRejectInvalidSteamCertLen" );
+			RejectConnection( adr, clientChallenge, "STEAM certificate length error! %i/%i\n" );
 			return false;
-		}*/
+		}
+
 		netadr_t checkAdr = adr;
 		if ( adr.GetType() == NA_LOOPBACK || adr.IsLocalhost() )
 		{
 			checkAdr.SetIP( net_local_adr.GetIPHostByteOrder() );
 		}
-#if 0
+
 		if ( !Steam3Server().NotifyClientConnect( client, nNewUserID, checkAdr, pchLogonCookie, cbCookie ) 
 			&& !Steam3Server().BLanOnly() ) // the userID isn't alloc'd yet so we need to fill it in manually
 		{
-			RejectConnection( adr, clientChallenge, "#GameUI_ServerRejectSteam" );
+			RejectConnection( adr, clientChallenge, "STEAM validation rejected\n" );
 			return false;
 		}
-#endif
 
 		//
 		// Any rejections below this must call SendUserDisconnect
@@ -1480,7 +1477,7 @@ bool CBaseServer::CheckChallengeType( CBaseClient * client, int nNewUserID, neta
 				if ( pSteamGameServer )
 					pSteamGameServer->SendUserDisconnect( client->m_SteamID);
 
-				RejectConnection( adr, clientChallenge, "#GameUI_ServerRejectMustUseMatchmaking" );
+				RejectConnection( adr, clientChallenge, "This server only accepts connections negotiated through matchmaking.\nAd-hoc connections are not allowed\n" );
 				return false;
 			}
 		}
@@ -1489,7 +1486,7 @@ bool CBaseServer::CheckChallengeType( CBaseClient * client, int nNewUserID, neta
 	{
 		if ( !Steam3Server().NotifyLocalClientConnect( client ) ) // the userID isn't alloc'd yet so we need to fill it in manually
 		{
-			RejectConnection( adr, clientChallenge, "#GameUI_ServerRejectGS" );
+			RejectConnection( adr, clientChallenge, "GSCreateLocalUser failed\n" );
 			return false;
 		}
 	}

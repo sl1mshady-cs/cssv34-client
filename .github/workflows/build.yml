@@ -16,6 +16,21 @@ jobs:
       with:
         submodules: recursive
 
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Move EOS SDK to src/common
+      shell: pwsh
+      run: |
+        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
+        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
+        Remove-Item eos-sdk-tmp -Recurse -Force
+
     - name: Set up MSVC environment
       uses: ilammy/msvc-dev-cmd@v1
       with:
@@ -71,7 +86,7 @@ jobs:
 
         Write-Host "Available CPU cores: $cores"
         Write-Host "Waf parallel jobs: $jobs"
-        
+
         python waf configure -T release --32bits --enable-speex --enable-opus --build-games=cstrike --prefix=../game/win32
         python waf build "-j$jobs"
         python waf install
@@ -82,8 +97,9 @@ jobs:
       run: |
         cd src
         New-Item -ItemType Directory -Force pdb | Out-Null
-        $names = Get-ChildItem ../game/win32 -Recurse -Include *.dll,*.exe | ForEach-Object { $_.BaseName }
-        Get-ChildItem build -Recurse -Filter *.pdb | Where-Object { $names -contains $_.BaseName } | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
+        # Copy ALL PDBs from build (including symbols of static libs linked into exe/dll),
+        # not just those whose BaseName matches a .dll/.exe in game/win32.
+        Get-ChildItem build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
         Get-ChildItem pdb | Format-Table Name, Length
         7z a -mx9 cssv34_win32_pdb.7z .\pdb\*
         7z a -tzip cssv34_win32_optimized.zip ..\game\win32\*
@@ -92,13 +108,19 @@ jobs:
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: win32_release
-        path: |
-          src/cssv34_win32_optimized.zip
-          src/cssv34_win32_pdb.7z
+        name: Win32 Release PDBs
+        path: src/cssv34_win32_pdb.7z
         if-no-files-found: error
         retention-days: 7
-        
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: Win32 Release
+        path: src/cssv34_win32_optimized.zip
+        if-no-files-found: error
+        retention-days: 7
+
   build-windows-amd64:
     name: Win64 Build
     runs-on: windows-latest
@@ -108,6 +130,20 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+
+    - name: Move EOS SDK to src/common
+      shell: pwsh
+      run: |
+        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
+        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
+        Remove-Item eos-sdk-tmp -Recurse -Force
 
     - name: Set up MSVC environment
       uses: ilammy/msvc-dev-cmd@v1
@@ -153,7 +189,7 @@ jobs:
         Copy-Item "$root\engine\voice_codecs\speex\speex\speex_config_types.h" "$s\include\speex\" -Force
         $ssrc = (Get-ChildItem "$s\libspeex\*.c" | Where-Object { $_.Name -notlike 'test*' }).FullName
         Build-Lib 'speex' $ssrc @('/DHAVE_CONFIG_H', "/I$s\win32", "/I$s\include", "/I$s\libspeex")
-        
+
         cd ..
 
     - name: Build
@@ -162,7 +198,7 @@ jobs:
 
         python waf configure -T release --enable-lto --enable-speex --enable-opus --build-games=cstrike --prefix=../game/win64
         python waf install
-        
+
         cd ..
 
     - name: Pack game and debug symbols
@@ -171,21 +207,28 @@ jobs:
         cd src
 
         New-Item -ItemType Directory -Force pdb | Out-Null
-        $names = Get-ChildItem ../game/win64 -Recurse -Include *.dll,*.exe | ForEach-Object { $_.BaseName }
-        Get-ChildItem build -Recurse -Filter *.pdb | Where-Object { $names -contains $_.BaseName } | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
+        # Copy ALL PDBs from build (including symbols of static libs linked into exe/dll),
+        # not just those whose BaseName matches a .dll/.exe in game/win64.
+        Get-ChildItem build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName pdb\ -Force }
         Get-ChildItem pdb | Format-Table Name, Length
         7z a -mx9 cssv34_win64_pdb.7z .\pdb\*
         7z a -tzip cssv34_win64_optimized.zip ..\game\win64\*
-        
+
         cd ..
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: win64_release
-        path: |
-          src/cssv34_win64_optimized.zip
-          src/cssv34_win64_pdb.7z
+        name: Win64 Release PDBs
+        path: src/cssv34_win64_pdb.7z
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: Win64 Release
+        path: src/cssv34_win64_optimized.zip
         if-no-files-found: error
         retention-days: 7
 
@@ -197,6 +240,19 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+
+    - name: Move EOS SDK to src/common
+      run: |
+        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
+        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
+        rm -rf eos-sdk-tmp
 
     - name: Build
       run: |
@@ -213,7 +269,7 @@ jobs:
         path: game/android_armv7a
         if-no-files-found: error
         retention-days: 7
-        
+
   build-android-arm64:
     name: Android arm64-v8a Build
     runs-on: ubuntu-latest
@@ -222,6 +278,19 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+
+    - name: Move EOS SDK to src/common
+      run: |
+        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
+        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
+        rm -rf eos-sdk-tmp
 
     - name: Build
       run: |
@@ -238,7 +307,7 @@ jobs:
         path: game/android_arm64
         if-no-files-found: error
         retention-days: 7
-        
+
   build-linux-srcds:
     name: Linux amd64 SRCDS Build
     runs-on: ubuntu-latest
@@ -247,6 +316,19 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: recursive
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+
+    - name: Move EOS SDK to src/common
+      run: |
+        [ -d eos-sdk-tmp/eos_pc ]      && mv eos-sdk-tmp/eos_pc      src/common/eos_pc      || true
+        [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
+        rm -rf eos-sdk-tmp
 
     - name: Build
       run: |
@@ -263,7 +345,7 @@ jobs:
         path: game/linux_srcds
         if-no-files-found: error
         retention-days: 7
-        
+
   build-windows-srcds:
     name: Windows amd64 SRCDS Build
     runs-on: windows-latest
@@ -272,7 +354,21 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: recursive
-        
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+
+    - name: Move EOS SDK to src/common
+      shell: pwsh
+      run: |
+        if (Test-Path eos-sdk-tmp\eos_pc)      { Move-Item eos-sdk-tmp\eos_pc      src\common\eos_pc      -Force }
+        if (Test-Path eos-sdk-tmp\eos_android) { Move-Item eos-sdk-tmp\eos_android src\common\eos_android -Force }
+        Remove-Item eos-sdk-tmp -Recurse -Force
+
     - name: Set up MSVC environment
       uses: ilammy/msvc-dev-cmd@v1
       with:
@@ -302,13 +398,25 @@ jobs:
     - name: Download Windows x86 artifacts
       uses: actions/download-artifact@v4
       with:
-        name: win32_release
+        name: Win32 Release
+        path: release_files
+
+    - name: Download Windows x86 PDBs
+      uses: actions/download-artifact@v4
+      with:
+        name: Win32 Release PDBs
         path: release_files
 
     - name: Download Windows x64 artifacts
       uses: actions/download-artifact@v4
       with:
-        name: win64_release
+        name: Win64 Release
+        path: release_files
+
+    - name: Download Windows x64 PDBs
+      uses: actions/download-artifact@v4
+      with:
+        name: Win64 Release PDBs
         path: release_files
 
     - name: Download Android armv7a artifacts
@@ -329,12 +437,19 @@ jobs:
         name: linux_srcds_release
         path: release_files
 
+    - name: Download Windows SRCDS artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: windows_srcds_release
+        path: release_files
+
     - name: Pack Android and Linux builds
       run: |
         cd release_files
         zip -r cssv34_android_armv7a.zip android_armv7a
         zip -r cssv34_android_arm64.zip android_arm64
         zip -r cssv34_linux_srcds.zip linux_srcds
+        zip -r cssv34_windows_srcds.zip windows_srcds
 
     - name: Publish release
       uses: softprops/action-gh-release@v2
@@ -349,3 +464,4 @@ jobs:
           release_files/cssv34_android_armv7a.zip
           release_files/cssv34_android_arm64.zip
           release_files/cssv34_linux_srcds.zip
+          release_files/cssv34_windows_srcds.zip

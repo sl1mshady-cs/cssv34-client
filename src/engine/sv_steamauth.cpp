@@ -33,6 +33,9 @@
 #include "replayserver.h"
 #endif
 
+// Enable New auth system APIs (aka AuthSession api)
+#define ENABLE_NEW_AUTHSYSTEM_API 0
+
 extern ConVar sv_lan;
 extern ConVar sv_visiblemaxplayers;
 extern ConVar sv_region;
@@ -69,7 +72,7 @@ static void MsgAndLog( const char *fmt, ... )
 	// Does Log always print to the console?
 	//if ( !engine->IsDedicatedServer() )
 	//	Msg("%s", s_szTempMsgBuf );
-	Log("%s", s_szTempMsgBuf );
+	Log_Msg(LOG_SERVER, "%s", s_szTempMsgBuf );
 }
 
 static void WarningAndLog( const char *fmt, ... )
@@ -79,8 +82,8 @@ static void WarningAndLog( const char *fmt, ... )
 	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
 
 	// Does Log always print to the console?
-	Warning("%s", s_szTempMsgBuf );
-	Log("%s", s_szTempMsgBuf );
+	Log_Warning(LOG_SERVER, "%s", s_szTempMsgBuf );
+	Log_Msg(LOG_SERVER, "%s", s_szTempMsgBuf );
 }
 
 
@@ -256,6 +259,7 @@ steam_no_good:
 	Init(); // Steam API context init
 	if ( SteamGameServer() == NULL )
 	{
+		Warning("NULL SteamGameServer\n");
 		Assert( false );
 		goto steam_no_good;
 	}
@@ -594,7 +598,7 @@ void CSteam3Server::OnValidateAuthTicketResponse( ValidateAuthTicketResponse_t *
 		char msg[ 512 ];
 		sprintf( msg, "\"%s<%i><%s><>\" STEAM USERID validated\n", client->GetClientName(), client->GetUserID(), client->GetNetworkIDString() );
 
-		DevMsg( "%s", msg );
+		Log_Msg(LOG_SERVER, "%s", msg );
 		g_Log.Printf( "%s", msg );
 
 		g_pServerPluginHandler->NetworkIDValidated( client->GetClientName(), client->GetNetworkIDString() );
@@ -717,10 +721,14 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, n
 	}
 
 	// steamID is prepended to the ticket
-	CUtlBuffer buffer( pvCookie, ucbCookie, CUtlBuffer::READ_ONLY );
-	uint64 ulSteamID = buffer.GetInt64();
+	CSteamID steamID;
 
-	CSteamID steamID( ulSteamID );
+	if (!SteamGameServer()->SendUserConnectAndAuthenticate(
+		adr.GetIPNetworkByteOrder(), pvCookie, ucbCookie, &steamID)) {
+		WarningAndLog("Client %d failed game server authentication\n", unUserID);
+		return false;
+	}
+
 	if ( steamID.GetEUniverse() != SteamGameServer()->GetSteamID().GetEUniverse() )
 	{
 		WarningAndLog("Client %d %s connected to universe %d, but game server %s is running in universe %d\n", unUserID, steamID.Render(),
@@ -733,14 +741,14 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, n
 		return false;
 	}
 
-	// skip the steamID
-	pvCookie = (uint8 *)pvCookie + sizeof( uint64 );
-	ucbCookie -= sizeof( uint64 );
+#if ENABLE_NEW_AUTHSYSTEM_API
+
+	// Verify
 	EBeginAuthSessionResult eResult = SteamGameServer()->BeginAuthSession( pvCookie, ucbCookie, steamID );
 	switch ( eResult )
 	{
 	case k_EBeginAuthSessionResultOK:
-		//Msg("S3: BeginAuthSession request for %x was good.\n", steamID.ConvertToUint64( ) );
+		MsgAndLog("S3: BeginAuthSession request for %x was good.\n", steamID.ConvertToUint64( ) );
 		break;
 	case k_EBeginAuthSessionResultInvalidTicket:
 		WarningAndLog("S3: Client connected with invalid ticket: UserID: %x\n", unUserID );
@@ -762,6 +770,10 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, n
 		WarningAndLog("S3: Client failed auth session for unknown reason. UserID: %x\n", unUserID );
 		return false;
 	}
+
+#endif
+
+	MsgAndLog("S3: Sending client connect for %x\n", steamID.ConvertToUint64());
 
 	// first checks ok, we know now the SteamID
 	client->SetSteamID( steamID );
@@ -809,7 +821,6 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 	}
 	else
 	{
-
 		// All bots should have an anonymous account ID
 		Assert( !client->IsFakeClient() );
 
@@ -817,8 +828,12 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 		if ( id.idtype != IDTYPE_STEAM )
 			return;
 	
-		// Msg("S3: Sending client disconnect for %x\n", steamIDClient.ConvertToUint64( ) );
+		MsgAndLog("S3: Sending client disconnect for %x\n", client->m_SteamID.ConvertToUint64( ) );
+		SteamGameServer()->SendUserDisconnect(client->m_SteamID);
+
+#if ENABLE_NEW_AUTHSYSTEM_API
 		SteamGameServer()->EndAuthSession( client->m_SteamID );
+#endif
 	}
 }
 

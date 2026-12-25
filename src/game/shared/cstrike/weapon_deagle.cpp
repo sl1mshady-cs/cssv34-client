@@ -135,6 +135,9 @@ void CDEagle::PrimaryAttack()
 	CCSPlayer *pPlayer = GetPlayerOwner();
 	if ( !pPlayer )
 		return;
+
+	// v34 computes the spread from the accuracy before this shot updates it
+	const float flSpread = GetInaccuracy();
 		
 	// Mark the time of this shot and determine the accuracy modifier based on the last shot fired...
 	m_flAccuracy -= (0.35)*(0.4 - ( gpGlobals->curtime - m_flLastFire ) );
@@ -184,8 +187,8 @@ void CDEagle::PrimaryAttack()
 		GetWeaponID(),
 		Primary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255,
-		GetInaccuracy(),
-		GetSpread());
+		flSpread,
+		0.0f);
 
 	m_flNextPrimaryAttack = gpGlobals->curtime + GetCSWpnData().m_flCycleTime;
 

@@ -263,29 +263,18 @@ void FX_FireBullets(
 	lagcompensation->StartLagCompensation( pPlayer, pPlayer->GetCurrentCommand() );
 #endif
 
-	RandomSeed( iSeed );	// init random system with this seed
-
-	// Get accuracy displacement
-	float fTheta0 = RandomFloat(0.0f, 2.0f * M_PI);
-	float fRadius0 = RandomFloat(0.0f, fInaccuracy);
-	float x0 = fRadius0 * cosf(fTheta0);
-	float y0 = fRadius0 * sinf(fTheta0);
-
-	const int kMaxBullets = 16;
-	float x1[kMaxBullets], y1[kMaxBullets];
-	Assert(pWeaponInfo->m_iBullets <= kMaxBullets);
-
-	// the RNG can be desynchronized by FireBullet(), so pre-generate all spread offsets
-	for ( int iBullet=0; iBullet < pWeaponInfo->m_iBullets; iBullet++ )
-	{
-		float fTheta1 = RandomFloat(0.0f, 2.0f * M_PI);
-		float fRadius1 = RandomFloat(0.0f, fSpread);
-		x1[iBullet] = fRadius1 * cosf(fTheta1);
-		y1[iBullet] = fRadius1 * sinf(fTheta1);
-	}
+	float flSpread = fInaccuracy + fSpread;
 
 	for ( int iBullet=0; iBullet < pWeaponInfo->m_iBullets; iBullet++ )
 	{
+		RandomSeed( iSeed );	// init random system with this seed
+		
+		float x, y;
+		x = RandomFloat( -0.5, 0.5 ) + RandomFloat( -0.5, 0.5 );
+		y = RandomFloat( -0.5, 0.5 ) + RandomFloat( -0.5, 0.5 );
+
+		iSeed++;
+
 		pPlayer->FireBullet(
 			vOrigin,
 			vAngles,
@@ -296,7 +285,7 @@ void FX_FireBullets(
 			flRangeModifier,
 			pPlayer,
 			bDoEffects,
-			x0 + x1[iBullet], y0 + y1[iBullet] );
+			x * flSpread, y * flSpread );
 	}
 
 #if !defined (CLIENT_DLL)

@@ -22,7 +22,7 @@ def build(bld):
 	source = [
 		'BaseGamesPage.cpp',
 #		'BlacklistedServers.cpp',
-#		'CustomGames.cpp',
+		'CustomGames.cpp',
 		'DialogAddServer.cpp',
 		'DialogGameInfo.cpp',
 		'DialogServerPassword.cpp',
@@ -41,6 +41,7 @@ def build(bld):
 		'QuickListPanel.cpp',
 		'../public/vgui_controls/vgui_controls.cpp',
 		'../common/ServerBrowser/blacklisted_server_manager.cpp',
+		'../common/steamid.cpp',
 		'../public/tier0/memoverride.cpp'
 	]
 

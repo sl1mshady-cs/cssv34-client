@@ -77,13 +77,13 @@ projects={
 		'serverbrowser',
 		'soundemittersystem',
 		'studiorender',
-		'stub_steam',
+		'steam_api',
 		'tier0',
 		'tier1',
 		'tier2',
 		'tier3',
-		'rmlui',
-		'thirdparty/plutovg/source',
+		#'rmlui',
+		#'thirdparty/plutovg/source',
 		'thirdparty/lua',
 		'thirdparty/libzstd',
 		'vgui2/matsys_controls',
@@ -99,7 +99,7 @@ projects={
 		'utils/vtex',
 		'unicode',
 		'video',
-		'uisystem',
+		#'uisystem',
 	],
 	'tests': [
 		'appframework',
@@ -156,7 +156,7 @@ projects={
 		'vpklib',
 		'vstdlib',
 		'vtf',
-		'stub_steam'
+		'steam_api'
 	],
 	"tools": [
 		'tier0',
@@ -339,7 +339,7 @@ def options(opt):
 	grp.add_option('--use-togl', action = 'store', dest = 'GL', type = 'int', default = sys.platform != 'win32',
 		help = 'build engine with ToGL [default: %default]')
 
-	grp.add_option('--build-games', action = 'store', dest = 'GAMES', type = 'string', default = 'hl2',
+	grp.add_option('--build-games', action = 'store', dest = 'GAMES', type = 'string', default = 'cstrike',
 		help = 'build games [default: %default]')
 
 	grp.add_option('--use-ccache', action = 'store_true', dest = 'CCACHE', default = False,
@@ -367,6 +367,98 @@ def options(opt):
 	if sys.platform == 'win32':
 		opt.load('msvc msdev msvs')
 	opt.load('reconfigure')
+
+
+def check_eos(conf):
+    """Detect EOS SDK and register it under uselib_store='EOS'."""
+    if conf.env.DEST_OS not in ['linux', 'android', 'win32']:
+        return
+
+    is_32bit = conf.env.DEST_CPU in ('x86', 'arm', 'armeabi-v7a', 'i686')
+    if is_32bit:
+        Logs.info('[EOS] 32-bit build detected -> REVEMU_NO_EOS')
+        conf.define('REVEMU_NO_EOS', 1)
+        return
+
+    Logs.info('[EOS] 64-bit build detected -> EOS enabled')
+
+    if conf.env.DEST_OS == 'android':
+        eos_root = os.path.join(conf.path.abspath(), 'common', 'eos_android')
+    else:
+        eos_root = os.path.join(conf.path.abspath(), 'common', 'eos_pc')
+
+    eos_include = os.path.join(eos_root, 'Include')
+    if not os.path.isdir(eos_include):
+        Logs.warn('[EOS] SDK include dir not found: %s' % eos_include)
+        return
+
+    platform_include_map = {
+        'android': 'Android',
+        'linux':   'Linux',
+        'win32':   'Windows',
+    }
+    plat_dir = platform_include_map.get(conf.env.DEST_OS)
+    eos_platform_include = os.path.join(eos_include, plat_dir) if plat_dir else None
+
+    includes = [eos_include]
+    if eos_platform_include and os.path.isdir(eos_platform_include):
+        includes.append(eos_platform_include)
+
+    eos_libpath = None
+    eos_runtime_path = None
+    eos_runtime_name = None
+    lib_name = None
+
+    if conf.env.DEST_OS == 'android':
+        abi_map = {'aarch64': 'arm64-v8a', 'x86_64': 'x86_64'}
+        abi = abi_map.get(conf.env.DEST_CPU)
+        if not abi:
+            conf.fatal('Unknown Android ABI: %s' % conf.env.DEST_CPU)
+        eos_libpath = os.path.join(eos_root, 'Bin', abi)
+        eos_runtime_path = eos_libpath
+        eos_runtime_name = 'libEOSSDK.so'
+        lib_name = 'EOSSDK'
+    elif conf.env.DEST_OS == 'linux':
+        eos_libpath = os.path.join(eos_root, 'Bin')
+        eos_runtime_path = eos_libpath
+        if conf.env.DEST_CPU == 'arm64':
+            eos_runtime_name = 'libEOSSDK-LinuxArm64-Shipping.so'
+            lib_name = 'EOSSDK-LinuxArm64-Shipping'
+        else:
+            eos_runtime_name = 'libEOSSDK-Linux-Shipping.so'
+            lib_name = 'EOSSDK-Linux-Shipping'
+    elif conf.env.DEST_OS == 'win32':
+        eos_libpath = os.path.join(eos_root, 'Lib')
+        eos_runtime_path = os.path.join(eos_root, 'Bin')
+        if conf.env.DEST_CPU == 'arm64':
+            lib_name = 'EOSSDK-Win64-Shippingarm64'
+            eos_runtime_name = 'EOSSDK-Win64-Shippingarm64.dll'
+        else:
+            lib_name = 'EOSSDK-Win64-Shipping'
+            eos_runtime_name = 'EOSSDK-Win64-Shipping.dll'
+
+    Logs.info('[EOS] include: %s' % eos_include)
+    Logs.info('[EOS] libpath: %s' % eos_libpath)
+    if eos_runtime_path and eos_runtime_name:
+        Logs.info('[EOS] runtime: %s' % os.path.join(eos_runtime_path, eos_runtime_name))
+
+    # Register via check_cc so `use = ['EOS']` works automatically
+    check_kwargs = dict(
+        uselib_store='EOS',
+        includes=includes,
+        libpath=eos_libpath,
+        mandatory=False,
+        msg="Checking for EOS SDK library '%s'" % lib_name,
+    )
+    if conf.env.DEST_OS != 'win32':
+        # rpath нужен только на POSIX — на Windows рантайм ищется рядом с exe
+        check_kwargs['rpath'] = eos_libpath
+
+    conf.check_cxx(lib=lib_name, **check_kwargs)
+
+    # Persist runtime info for build()
+    conf.env.EOS_RUNTIME_PATH = eos_runtime_path
+    conf.env.EOS_RUNTIME_NAME = eos_runtime_name
 
 def check_deps(conf):
 	if conf.env.DEST_OS != 'win32':
@@ -425,7 +517,13 @@ def check_deps(conf):
 	if conf.env.DEST_OS != 'android':
 		if conf.env.DEST_OS != 'win32':
 			if conf.options.SDL:
-				conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
+				try:
+					conf.check_cfg(package='sdl2', uselib_store='SDL2', args=['--cflags', '--libs'])
+				except:
+					try:
+						conf.check_cfg(package='sdl2-compat', uselib_store='SDL2', args=['--cflags', '--libs'])
+					except:
+						conf.fatal("SDL2 not found")
 			if conf.options.DEDICATED:
 				conf.check_cfg(package='libedit', uselib_store='EDIT', args=['--cflags', '--libs'])
 			else:
@@ -660,7 +758,8 @@ def configure(conf):
 	conf.env.append_unique('LINKFLAGS', linkflags)
 	conf.env.append_unique('INCLUDES', [os.path.abspath('common/')])
 
-	check_deps( conf )
+	check_deps(conf)
+	check_eos(conf)
 
 	# indicate if we are packaging for Linux/BSD
 	if conf.env.DEST_OS != 'android':
@@ -694,6 +793,32 @@ def build(bld):
 		sdl_name = 'SDL2.dll' if bld.env.DEST_OS == 'win32' else 'libSDL2.so'
 		sdl_path = os.path.join('lib', bld.env.DEST_OS, bld.env.DEST_CPU, sdl_name)
 		bld.install_files(bld.env.LIBDIR, [sdl_path])
+
+	eos_rt = getattr(bld.env, 'EOS_RUNTIME', None)
+	if not eos_rt:
+		p = getattr(bld.env, 'EOS_RUNTIME_PATH', None)
+		n = getattr(bld.env, 'EOS_RUNTIME_NAME', None)
+		if p and n:
+			eos_rt = os.path.join(p, n)
+
+	Logs.info('[EOS] EOS_RUNTIME=%s' % (eos_rt if eos_rt else "Not using"))
+
+	if eos_rt:
+		if os.path.isfile(eos_rt):
+			try:
+				rel = os.path.relpath(eos_rt, bld.root.abspath()).replace('\\', '/')
+			except ValueError:
+				Logs.warn('[EOS] runtime outside project root: %s' % eos_rt)
+				rel = None
+			if rel:
+				node = bld.root.find_resource(rel)
+				if node:
+					bld.install_files(bld.env.LIBDIR, [node])
+					Logs.info('[EOS] install runtime: %s' % eos_rt)
+				else:
+					Logs.warn('[EOS] find_resource returned None for rel=%s' % rel)
+		else:
+			Logs.warn('[EOS] runtime missing at build time: %s' % eos_rt)
 
 	if bld.env.DEST_OS == 'win32':
 		projects['game'] += ['utils/bzip2']
