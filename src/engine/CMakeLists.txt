@@ -367,11 +367,9 @@ target_link_libraries(engine PRIVATE
     bitmap
     vstdlib
     appframework
-    datamodel
     vtf
     mathlib
     steam_api
-    matsys_controls
     ${BZ2_LIBRARY}
     ${SDL2_LIBRARY}
     ${JPEG_LIBRARY}
@@ -379,6 +377,13 @@ target_link_libraries(engine PRIVATE
     ${OPENAL_LIBRARY}
     ${CURL_LIBRARY}
 )
+
+if(NOT DEDICATED)
+    target_link_libraries(engine PRIVATE
+        datamodel
+        matsys_controls
+    )
+endif()
 
 if(ANDROID)
     target_link_libraries(engine PRIVATE

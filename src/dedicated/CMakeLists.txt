@@ -69,5 +69,8 @@ if(WIN32)
     target_link_libraries(dedicated PRIVATE
         ${USER32_LIBRARY}
         ${SHELL32_LIBRARY}
+        ${WS2_32_LIBRARY}
+        ${WINMM_LIBRARY}
+        ${ADVAPI32_LIBRARY}
     )
 endif()
