@@ -54,28 +54,6 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     if (m_bInitialized)
         return true;
 
-#ifdef __ANDROID__
-    JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-    jobject activity = static_cast<jobject>(SDL_AndroidGetActivity());
-    JavaVM* vm = nullptr;
-    if (env && env->GetJavaVM(&vm) == JNI_OK && vm && activity)
-    {
-        EOS_Android_InitializeOptions AndroidInitOpts = {};
-        AndroidInitOpts.ApiVersion = EOS_ANDROID_INITIALIZEOPTIONS_API_LATEST;
-        AndroidInitOpts.VM = vm;
-        AndroidInitOpts.OptionalInternalDirectory = SDL_AndroidGetInternalStoragePath();
-        AndroidInitOpts.OptionalExternalDirectory = SDL_AndroidGetExternalStoragePath();
-
-        EOS_EResult ares = EOS_Android_Initialize(&AndroidInitOpts);
-        if (ares != EOS_EResult::EOS_Success && ares != EOS_EResult::EOS_AlreadyConfigured)
-        {
-            EOS_LOG("Initialize: EOS_Android_Initialize failed (%s)", ResultToString(ares));
-        }
-    }
-    if (activity && env)
-        env->DeleteLocalRef(activity);
-#endif
-
     if (config.ProductId.empty() || config.SandboxId.empty() ||
         config.DeploymentId.empty() || config.ClientId.empty() ||
         config.ClientSecret.empty())
@@ -90,6 +68,14 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     InitOpts.ApiVersion = EOS_INITIALIZE_API_LATEST;
     InitOpts.ProductName = "Game";
     InitOpts.ProductVersion = "1.0";
+
+#ifdef __ANDROID__
+    EOS_Android_InitializeOptions AndroidInitOpts = {};
+    AndroidInitOpts.ApiVersion = EOS_ANDROID_INITIALIZEOPTIONS_API_LATEST;
+    AndroidInitOpts.OptionalInternalDirectory = SDL_AndroidGetInternalStoragePath();
+    AndroidInitOpts.OptionalExternalDirectory = SDL_AndroidGetExternalStoragePath();
+    InitOpts.SystemInitializeOptions = &AndroidInitOpts;
+#endif
 
     EOS_EResult res = EOS_Initialize(&InitOpts);
     if (res != EOS_EResult::EOS_Success && res != EOS_EResult::EOS_AlreadyConfigured)
