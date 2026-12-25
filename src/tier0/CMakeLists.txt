@@ -83,6 +83,10 @@ if(NOT WIN32)
     target_link_libraries(tier0 PRIVATE
         ${DL_LIBRARY}
         ${M_LIBRARY}
+    )
+endif()
+if(ANDROID)
+    target_link_libraries(tier0 PRIVATE
         log
     )
 endif()
