@@ -1,7 +1,7 @@
 #include "eos_networking.h"
 
 #ifdef __ANDROID__
-#include <Android/eos_android.h>
+#include <Android/eos_Android.h>
 #include <jni.h>
 #include <SDL.h>
 #include <sys/stat.h>
