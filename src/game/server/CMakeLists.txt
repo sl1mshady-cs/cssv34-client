@@ -1249,12 +1249,12 @@ if(WIN32)
     )
 endif()
 
-install(TARGETS client
+install(TARGETS server
     RUNTIME DESTINATION "${GAMES}/bin"
     LIBRARY DESTINATION "${GAMES}/bin"
 )
 if(MSVC)
-    install(FILES "$<TARGET_PDB_FILE:client>"
+    install(FILES "$<TARGET_PDB_FILE:server>"
         DESTINATION "${GAMES}/bin"
         OPTIONAL
     )

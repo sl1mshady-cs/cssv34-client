@@ -148,6 +148,7 @@ jobs:
     - name: Configure & Build (CMake + LTO)
       shell: pwsh
       run: |
+        $ErrorActionPreference = 'Stop'
         $outDir = (Resolve-Path .).Path + "\game\win64"
         cmake -S src -B src/build -G Ninja `
           -DCMAKE_BUILD_TYPE=Release `
@@ -159,9 +160,13 @@ jobs:
           -DAUTO_INSTALL_ON_BUILD=OFF `
           -DGAME_INSTALL_DIR="$outDir" `
           -DCMAKE_INSTALL_PREFIX="$outDir"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         cmake --build src/build --parallel
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
         cmake --install src/build --config Release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Pack game and debug symbols
       shell: pwsh
