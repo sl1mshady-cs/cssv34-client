@@ -36,40 +36,6 @@ jobs:
       with:
         arch: x64
 
-    - name: Rebuild libjpeg, libpng, speex for LTO
-      shell: pwsh
-      run: |
-        cd src
-        $ErrorActionPreference = 'Stop'
-        $root = $PWD.Path
-        $out  = "$root\lib\win32\amd64"
-        $cf   = @('/nologo','/c','/O2','/MT','/GL','/W0','/DNDEBUG','/D_CRT_SECURE_NO_WARNINGS')
-        function Build-Lib([string]$name, [string[]]$srcs, [string[]]$extra) {
-          $obj = "$root\ltolibs\$name"
-          New-Item -ItemType Directory -Force $obj | Out-Null
-          & cl @cf @extra "/Fo$obj\" @srcs
-          if ($LASTEXITCODE -ne 0) { throw "cl failed for $name" }
-          $objs = (Get-ChildItem "$obj\*.obj").FullName
-          & lib /nologo /LTCG "/OUT:$out\$name.lib" @objs
-          if ($LASTEXITCODE -ne 0) { throw "lib failed for $name" }
-        }
-
-        $j = "$root\thirdparty\libjpeg"
-        $jsrc = 'jmemnobs jaricom jcapimin jcapistd jcarith jccoefct jccolor jcdctmgr jchuff jcinit jcmainct jcmarker jcmaster jcomapi jcparam jcprepct jcsample jctrans jdapimin jdapistd jdarith jdatadst jdatasrc jdcoefct jdcolor jddctmgr jdhuff jdinput jdmainct jdmarker jdmaster jdmerge jdpostct jdsample jdtrans jerror jfdctflt jfdctfst jfdctint jidctflt jidctfst jidctint jquant1 jquant2 jutils jmemmgr'.Split(' ') | ForEach-Object { "$j\$_.c" }
-        Build-Lib 'libjpeg' $jsrc @("/I$j")
-
-        $p = "$root\thirdparty\libpng"
-        $psrc = 'png pngerror pngget pngmem pngpread pngread pngrio pngrtran pngrutil pngset pngtrans pngwio pngwrite pngwtran pngwutil'.Split(' ') | ForEach-Object { "$p\$_.c" }
-        Build-Lib 'libpng' $psrc @("/I$p", "/I$root\thirdparty\zlib")
-
-        Invoke-WebRequest 'https://github.com' -OutFile "$root\speex.tgz"
-        tar -xzf "$root\speex.tgz" -C "$root\ltolibs"
-        $s = "$root\ltolibs\speex-Speex-1.2.1"
-        Copy-Item "$root\engine\voice_codecs\speex\speex\speex_config_types.h" "$s\include\speex\" -Force
-        $ssrc = (Get-ChildItem "$s\libspeex\*.c" | Where-Object { $_.Name -notlike 'test*' }).FullName
-        Build-Lib 'speex' $ssrc @('/DHAVE_CONFIG_H', "/I$s\win32", "/I$s\include", "/I$s\libspeex")
-        cd ..
-
     - name: Configure & Build (CMake + LTO)
       shell: pwsh
       run: |
@@ -77,7 +43,6 @@ jobs:
         $outDir = (Resolve-Path .).Path + "\game\win64"
         cmake -S src -B src/build -G Ninja `
           -DCMAKE_BUILD_TYPE=Release `
-          -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON `
           -DSPEEX=ON `
           -DOPUS=ON `
           -DGAMES=cstrike `
