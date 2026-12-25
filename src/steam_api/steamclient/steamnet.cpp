@@ -12,7 +12,7 @@
 #include <tier1/convar.h>
 
 #ifdef REVEMU_ENABLE_EOS
-ConVar rev_debug_steamnet("rev_debug_steamnet", "1", 0, "Debug SteamNetworking");
+ConVar rev_debug_steamnet("rev_debug_steamnet", "0", 0, "Debug SteamNetworking");
 
 const char* SendResultToString(ESendResult res)
 {
