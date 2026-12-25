@@ -216,7 +216,7 @@ jobs:
     - name: Install Ninja & NDK r27d
       run: |
         sudo apt-get update && sudo apt-get install -y ninja-build
-        wget -q https://google.com -O ndk.zip
+        curl -fL https://google.com -o ndk.zip
         unzip -q ndk.zip
 
     - name: Configure & Build (CMake Android armeabi-v7a)
@@ -274,7 +274,7 @@ jobs:
     - name: Install Ninja & NDK r27d
       run: |
         sudo apt-get update && sudo apt-get install -y ninja-build
-        wget -q https://google.com -O ndk.zip
+        curl -fL https://google.com -o ndk.zip
         unzip -q ndk.zip
 
     - name: Configure & Build (CMake Android arm64-v8a)
