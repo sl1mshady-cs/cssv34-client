@@ -54,10 +54,16 @@ target_link_libraries(vguimatsurface PRIVATE
 )
 
 if(ANDROID)
-    target_link_libraries(vguimatsurface PRIVATE
-        expat
+    find_library(EXPAT_LIB NAMES expat
+        PATHS "${CMAKE_SOURCE_DIR}/lib/android/${WAF_DEST_CPU}"
+        NO_DEFAULT_PATH
+        NO_CMAKE_FIND_ROOT_PATH
     )
+    if(EXPAT_LIB)
+        target_link_libraries(vguimatsurface PRIVATE "${EXPAT_LIB}")
+    endif()
 endif()
+
 if(NOT ANDROID)
     if(WIN32)
         target_link_libraries(vguimatsurface PRIVATE
