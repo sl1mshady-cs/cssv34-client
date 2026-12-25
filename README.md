@@ -1,5 +1,5 @@
 # CS:S v34 Client
-[![GitHub Actions Status](https://github.com/sl1mshady-cs/cssv34-client/actions/workflows/build.yml/badge.svg)](https://github.com/sl1mshady-cs/cssv34-client/actions/workflows/build.yml)
+[![GitHub Actions Status](https://github.com/sl1mshady-cs/cssv34-client/actions/workflows/build_cmake.yml/badge.svg)](https://github.com/sl1mshady-cs/cssv34-client/actions/workflows/build_cmake.yml)
 
 Fork of [nillerusr's source engine](https://github.com/nillerusr/source-engine) patched to work with CS:S v34 servers.
 
