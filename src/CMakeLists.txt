@@ -10,8 +10,9 @@ project(cssv34-client VERSION 1.0 LANGUAGES C CXX)
 if(MSVC)
     enable_language(ASM_MASM)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+else()
+    enable_language(ASM)
 endif()
-
 
 # ---- target platform (replacement for conf.env.DEST_OS / DEST_CPU) ----
 if(WIN32)

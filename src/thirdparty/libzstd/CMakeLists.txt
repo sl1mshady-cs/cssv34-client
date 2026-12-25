@@ -38,11 +38,12 @@ target_sources(libzstd PRIVATE
     dictBuilder/zdict.c
 )
 
-if(NOT (ANDROID OR WIN32))
+if(NOT (ANDROID OR WIN32) AND ARCH_X86_64)
     target_sources(libzstd PRIVATE
         decompress/huf_decompress_amd64.S
     )
 endif()
+
 target_include_directories(libzstd PRIVATE
     .
     ./common
