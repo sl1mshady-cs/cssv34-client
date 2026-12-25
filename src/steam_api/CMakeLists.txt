@@ -68,6 +68,12 @@ target_link_libraries(steam_api PRIVATE
     ${ANDROID_SUPPORT_LIBRARY}
 )
 
+if(ANDROID)
+    target_link_libraries(steam_api PRIVATE
+        SDL2
+    )
+endif()
+
 if(WIN32)
     target_link_libraries(steam_api PRIVATE
         bzip2
