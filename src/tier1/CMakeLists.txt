@@ -86,4 +86,9 @@ if(NOT WIN32)
             ${ICONV_LIBRARY}
         )
     endif()
+    if(ANDROID)
+        target_link_libraries(tier1 PUBLIC
+            ${ANDROID_SUPPORT_LIBRARY}
+        )
+    endif()
 endif()
