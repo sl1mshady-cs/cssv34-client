@@ -1249,13 +1249,19 @@ if(WIN32)
     )
 endif()
 
+if(ANDROID)
+    set(_SERVER_DEST "bin")
+else()
+    set(_SERVER_DEST "${GAMES}/bin")
+endif()
+
 install(TARGETS server
-    RUNTIME DESTINATION "${GAMES}/bin"
-    LIBRARY DESTINATION "${GAMES}/bin"
+    RUNTIME DESTINATION "${_SERVER_DEST}"
+    LIBRARY DESTINATION "${_SERVER_DEST}"
 )
 if(MSVC)
     install(FILES "$<TARGET_PDB_FILE:server>"
-        DESTINATION "${GAMES}/bin"
+        DESTINATION "${_SERVER_DEST}"
         OPTIONAL
     )
 endif()

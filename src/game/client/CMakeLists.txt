@@ -1140,13 +1140,19 @@ if(WIN32)
     )
 endif()
 
+if(ANDROID)
+    set(_CLIENT_DEST "bin")
+else()
+    set(_CLIENT_DEST "${GAMES}/bin")
+endif()
+
 install(TARGETS client
-    RUNTIME DESTINATION "${GAMES}/bin"
-    LIBRARY DESTINATION "${GAMES}/bin"
+    RUNTIME DESTINATION "${_CLIENT_DEST}"
+    LIBRARY DESTINATION "${_CLIENT_DEST}"
 )
 if(MSVC)
     install(FILES "$<TARGET_PDB_FILE:client>"
-        DESTINATION "${GAMES}/bin"
+        DESTINATION "${_CLIENT_DEST}"
         OPTIONAL
     )
 endif()

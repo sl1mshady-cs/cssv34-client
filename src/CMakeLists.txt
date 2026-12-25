@@ -773,11 +773,7 @@ if(WAF_DEST_OS MATCHES "^(linux|android|win32)$")
 endif()
 
 #           EOS runtime   SDL2                     (       bld.install_files)
-if(ANDROID)
-    set(WAF_LIBDIR "${CMAKE_INSTALL_PREFIX}")
-else()
-    set(WAF_LIBDIR "${CMAKE_INSTALL_PREFIX}/bin")
-endif()
+set(WAF_LIBDIR "${CMAKE_INSTALL_PREFIX}/bin")
 
 if(WIN32 OR ANDROID)
     if(WIN32)
@@ -817,26 +813,25 @@ option(AUTO_INSTALL_ON_BUILD "Automatically run install after every build" ON)
 set(GAME_INSTALL_DIR "${CMAKE_SOURCE_DIR}/../game" CACHE PATH "Папка игры, куда копировать bin и pdb")
 set(CMAKE_INSTALL_PREFIX "${GAME_INSTALL_DIR}" CACHE PATH "" FORCE)
 
-if(ANDROID)
-    set(_GAME_BIN_DIR ".")
-    set(_GAME_ROOT_DIR ".")
-else()
-    set(_GAME_BIN_DIR "bin")
-    set(_GAME_ROOT_DIR ".")
-endif()
+# 2. Общие директории: и на Android, и на PC обычные библиотеки идут в bin
+set(_GAME_BIN_DIR "bin")
+set(_GAME_ROOT_DIR ".")
 
 function(add_library name)
     _add_library(${name} ${ARGN})
     if(NOT ";${ARGN};" MATCHES ";(INTERFACE|IMPORTED|ALIAS|OBJECT|STATIC);")
-        install(TARGETS ${name}
-            RUNTIME DESTINATION "${_GAME_BIN_DIR}"
-            LIBRARY DESTINATION "${_GAME_BIN_DIR}"
-        )
-        if(MSVC)
-            install(FILES "$<TARGET_PDB_FILE:${name}>"
-                DESTINATION "${_GAME_BIN_DIR}"
-                OPTIONAL
+        # Пропускаем client и server — для них правила заданы в их собственных CMakeLists.txt
+        if(NOT name STREQUAL "client" AND NOT name STREQUAL "server")
+            install(TARGETS ${name}
+                RUNTIME DESTINATION "${_GAME_BIN_DIR}"
+                LIBRARY DESTINATION "${_GAME_BIN_DIR}"
             )
+            if(MSVC)
+                install(FILES "$<TARGET_PDB_FILE:${name}>"
+                    DESTINATION "${_GAME_BIN_DIR}"
+                    OPTIONAL
+                )
+            endif()
         endif()
     endif()
 endfunction()
@@ -844,12 +839,18 @@ endfunction()
 function(add_executable name)
     _add_executable(${name} ${ARGN})
     if(NOT ";${ARGN};" MATCHES ";(IMPORTED|ALIAS);")
+        # На Android исполняемые файлы/лаунчеры тоже кладем в bin, на PC — в корень
+        if(ANDROID)
+            set(_exe_dest "${_GAME_BIN_DIR}")
+        else()
+            set(_exe_dest "${_GAME_ROOT_DIR}")
+        endif()
         install(TARGETS ${name}
-            RUNTIME DESTINATION "${_GAME_ROOT_DIR}"
+            RUNTIME DESTINATION "${_exe_dest}"
         )
         if(MSVC)
             install(FILES "$<TARGET_PDB_FILE:${name}>"
-                DESTINATION "${_GAME_ROOT_DIR}"
+                DESTINATION "${_exe_dest}"
                 OPTIONAL
             )
         endif()
