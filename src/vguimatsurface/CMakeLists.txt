@@ -55,7 +55,7 @@ target_link_libraries(vguimatsurface PRIVATE
 
 if(ANDROID)
     target_link_libraries(vguimatsurface PRIVATE
-        EXPAT
+        expat
     )
 endif()
 if(NOT ANDROID)
