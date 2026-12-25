@@ -213,18 +213,14 @@ jobs:
         [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
         rm -rf eos-sdk-tmp
 
-    - name: Install Ninja & NDK r27d
-      run: |
-        sudo apt-get update && sudo apt-get install -y ninja-build
-        curl -fL https://google.com -o ndk.zip
-        unzip -q ndk.zip
+    - name: Install Ninja
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
 
     - name: Configure & Build (CMake Android armeabi-v7a)
       run: |
         OUT_DIR="$PWD/game/android_armv7a"
-        NDK_DIR="$PWD/android-ndk-r27d"
         cmake -S src -B src/build -G Ninja \
-          -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
           -DANDROID_ABI=armeabi-v7a \
           -DANDROID_PLATFORM=android-23 \
           -DCMAKE_BUILD_TYPE=Release \
@@ -271,18 +267,14 @@ jobs:
         [ -d eos-sdk-tmp/eos_android ] && mv eos-sdk-tmp/eos_android src/common/eos_android || true
         rm -rf eos-sdk-tmp
 
-    - name: Install Ninja & NDK r27d
-      run: |
-        sudo apt-get update && sudo apt-get install -y ninja-build
-        curl -fL https://google.com -o ndk.zip
-        unzip -q ndk.zip
+    - name: Install Ninja
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
 
     - name: Configure & Build (CMake Android arm64-v8a)
       run: |
         OUT_DIR="$PWD/game/android_arm64"
-        NDK_DIR="$PWD/android-ndk-r27d"
         cmake -S src -B src/build -G Ninja \
-          -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
           -DANDROID_ABI=arm64-v8a \
           -DANDROID_PLATFORM=android-23 \
           -DCMAKE_BUILD_TYPE=Release \
