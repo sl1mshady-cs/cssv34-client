@@ -745,7 +745,12 @@ if(WAF_DEST_OS MATCHES "^(linux|android|win32)$")
                 set(EOS_RUNTIME_FILE "${EOS_ROOT}/Bin/${_eos_lib_name}.dll")
             endif()
 
-            find_library(EOS_FOUND_LIB NAMES "${_eos_lib_name}" PATHS "${EOS_LIBPATH}" NO_DEFAULT_PATH)
+            find_library(EOS_FOUND_LIB
+                NAMES "${_eos_lib_name}"
+                PATHS "${EOS_LIBPATH}"
+                NO_DEFAULT_PATH
+                NO_CMAKE_FIND_ROOT_PATH
+            )
             if(EOS_FOUND_LIB)
                 set(EOS_ENABLED ON)
                 add_library(EOS UNKNOWN IMPORTED)
