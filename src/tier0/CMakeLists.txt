@@ -83,6 +83,6 @@ if(NOT WIN32)
     target_link_libraries(tier0 PRIVATE
         ${DL_LIBRARY}
         ${M_LIBRARY}
-        LOG
+        log
     )
 endif()
