@@ -22,7 +22,7 @@ Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/relea
 | Fedora 45     | ✅ Supported   |
 | Ubuntu        | ⚠️ Not tested  |
 
-**For linux users: Nouveau has issues with ToGL, installing nvidia-driver is recommended.**
+*For linux users: Nouveau has issues with ToGL, installing nvidia-driver is recommended.*
 
 ---
 
@@ -36,7 +36,7 @@ Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/relea
 - mdl v46-49 support
 - Removed useless/unnecessary dependencies
 - Features from [CS:GO 2019 leak](https://github.com/rusherr-c/csgo-src)
-- RevEmu 9.83 support (almost working ServerBrowser, P2P support)
+- Custom RevEmu build (almost working ServerBrowser, P2P support)
 
 ---
 
@@ -44,12 +44,12 @@ Releases can be found [here](https://github.com/sl1mshady-cs/cssv34-client/relea
 Read [CONTRIBUTING.md](https://github.com/sl1mshady-cs/cssv34-client/blob/master/CONTRIBUTING.md)
 
 # How to Build?
-Read [Build Instructions](https://github.com/sl1mshady-cs/cssv34-client/blob/master/BUILDING.md)
+Read [BUILDING.md](https://github.com/sl1mshady-cs/cssv34-client/blob/master/BUILDING.md)
 
 ---
 
 # How to Run?
-- Content can be downloaded from releases tab: [Game and Dedicated Server Content](https://github.com/sl1mshady-cs/cssv34-client/releases/tag/content-v1.0)
+- Content can be downloaded from releases tab: [content-v1.1](https://github.com/sl1mshady-cs/cssv34-client/releases/tag/content-v1.1)
 - Unpack this content into the output folder that you configured.
 - Run cstrike_launcher.exe
 
