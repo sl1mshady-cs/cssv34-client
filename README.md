@@ -50,13 +50,13 @@ Read [Build Instructions](https://github.com/sl1mshady-cs/cssv34-client/blob/mas
 
 # How to Run?
 - Content can be downloaded from releases tab: [Game and Dedicated Server Content](https://github.com/sl1mshady-cs/cssv34-client/releases/tag/content-v1.0)
-- Unpack this content into the output folder that you configurated.
-- Run hl2_launcher.exe with `-game cstrike` (you can create .bat file for it)
+- Unpack this content into the output folder that you configured.
+- Run cstrike_launcher.exe
 
 ---
 
 # Debugging the engine
-- Set hl2_launcher as the startup project (if it isn't already) by right clicking it and pressing "Set as Startup Project".
-- Right click launcher_main, go to properties and click on the debugging section. Set "Command" to point to your compiled `hl2_launcher.exe` (in the your output folder).
-- Set "Command Line Arguments" to `-game cstrike -insecure -sw -dev -allowdebug` (feel free to add more such as `+sv_cheats 1`).
+- Set cstrike_launcher as the startup project (if it isn't already) by right clicking it and pressing "Set as Startup Project".
+- Right click cstrike_launcher, go to properties and click on the debugging section. Set "Command" to point to your compiled `cstrike_launcher.exe` (in the your output folder).
+- Set "Command Line Arguments" to `-insecure -sw -dev -allowdebug` (feel free to add more such as `+sv_cheats 1`).
 - Press "Local Windows Debugger" at the top of Visual Studio to then launch the game and debug it.
