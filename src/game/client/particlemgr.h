@@ -660,6 +660,11 @@ public:
 	// Draw the effects marked with SetDrawBeforeViewModel.
 	void			DrawBeforeViewModelEffects();
 
+	// cl_particle_fallback_draw: draw old-style (CParticleEffectBinding) effects
+	// together with the particle singletons instead of through the leaf system.
+	// Called from DrawParticleSingletons at the start of every translucent pass.
+	void			DrawFallbackEffects( bool bInSkybox );
+
 	// Visible effects marked with SetDrawAfterTranslucents, returns the count filled in
 	int				GetDrawAfterTranslucentsEffects( CParticleEffectBinding **ppEffects, int nMaxEffects );
 
