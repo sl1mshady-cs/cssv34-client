@@ -97,27 +97,7 @@ DEFINE_LOGGING_CHANNEL_NO_TAGS( LOG_CLIENT, "CL", 0, LS_MESSAGE, Color(150, 150,
 // Server
 DEFINE_LOGGING_CHANNEL_NO_TAGS( LOG_SERVER, "GS", 0, LS_MESSAGE, Color(150, 150, 255, 255) );
 
-// Hardcoded configuration (RuSHeRR)
 #define LOGGING_DISPLAY_LOWERCASE_CHANNEL_NAMES 0
-#define LOGGING_DISPLAY_MODULE_NAMES 0
-
-#ifdef LOGGING_DISPLAY_MODULE_NAMES
-/* ------------------ */
-// ModuleName tags that engine logging listener supports.
-// each module tag must be started from '#', channel supports only one single module tag!
-
-// Current array of moduleName tags
-static const char* EngineLoggingModules[] =
-{
-	"#engine",		//< engine
-	"#filesystem",	//< filesystem_stdio
-	"#gamedll",		//< server dll
-	"#cldll",		//< client dll
-	"#vgui",		//< vgui2/vguimatsurface/vgui_controls
-	"#vstdlib",		//< vstdlib/tier1_convar
-	"#steam"		//< steam_api, steamclient (reserved)
-};
-#endif
 
 char *CheckParm(const char *psz, char **ppszValue = NULL);
 void SeedRandomNumberGenerator( bool random_invariant );
@@ -981,6 +961,7 @@ public:
 				}
 			}
 
+#if 0
 			if (moduleName[0] != 0)
 			{
 				Con_ColorPrintf(channelColor, "%.16s / ", moduleName);
@@ -997,7 +978,7 @@ public:
 
 				Con_ColorPrintf(channelColor, "[%.16s] ", channelName);
 			}
-
+#endif
 			// main message
 			Con_ColorPrintf( spewColor, "%s", pMessage );
 		}
