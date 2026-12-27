@@ -398,3 +398,5 @@ FodyWeavers.xsd
 !/src/lib/win32/amd64/*.dll
 !/src/lib/android/aarch64/*.a
 !/src/lib/android/arm/*.a
+/src/common/eos_android/Include
+/src/common/eos_pc
