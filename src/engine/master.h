@@ -39,7 +39,7 @@ public:
 	virtual void RunFrame( void ) = 0;
 };
 
-extern IMaster *master;
-extern IServersInfo *g_pServersInfo;
+//extern IMaster *master;
+//extern IServersInfo *g_pServersInfo;
 
 #endif // MASTER_H

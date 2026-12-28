@@ -19,6 +19,7 @@ target_sources(steam_api PRIVATE
     steamclient/steamuser.cpp
     steamclient/steamutils.cpp
     steamclient/steamgameserver.cpp
+    steamclient/gameserver.cpp
     steamclient/steamnet.cpp
     steamclient/serverlist/masterserver.cpp
     steamclient/serverlist/serverinfo.cpp

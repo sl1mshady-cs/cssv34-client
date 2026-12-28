@@ -3066,8 +3066,6 @@ void NET_RunFrame( double flRealtime )
 
 #endif // DEDICATED
 
-	master->RunFrame();
-
 #ifdef _X360
 	if ( net_logserver.GetInt() )
 	{

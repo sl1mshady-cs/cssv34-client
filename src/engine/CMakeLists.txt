@@ -173,7 +173,6 @@ target_sources(engine PRIVATE
     EngineSoundServer.cpp
     audio/voice_wavefile.cpp
     audio/vox.cpp
-    masterserver.cpp
 )
 
 if(SDL)

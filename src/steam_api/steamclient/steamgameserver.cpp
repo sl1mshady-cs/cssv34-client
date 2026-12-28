@@ -7,6 +7,7 @@
 #include "networking/eos_puid_mapper.h"
 #include "networking/eos_networking.h"
 #include "tier0/dbg.h"
+#include "gameserver.h"
 
 #define GS_ID_HASHING_KEY "__REV_ANONONYMOUS_GAME_SERVER__"
 #define GS_ID_SEED 0x60783A
@@ -57,25 +58,26 @@ void CSteamGameServer::RunCallbacks()
 
 /// This is called by SteamGameServer_Init, and you will usually not need to call it directly
 bool CSteamGameServer::InitGameServer(uint32 unIP, uint16 usGamePort, uint16 usQueryPort, uint32 unFlags, AppId_t nGameAppId, const char* pchVersionString) {
+	server.Start();
 	return true;
 }
 
 /// Game product identifier.  This is currently used by the master server for version checking purposes.
 /// It's a required field, but will eventually will go away, and the AppID will be used for this purpose.
-void CSteamGameServer::SetProduct(const char* pszProduct) {}
+void CSteamGameServer::SetProduct(const char* pszProduct) { server.SetProduct(pszProduct); }
 
 /// Description of the game.  This is a required field and is displayed in the steam server browser....for now.
 /// This is a required field, but it will go away eventually, as the data should be determined from the AppID.
-void CSteamGameServer::SetGameDescription(const char* pszGameDescription) {}
+void CSteamGameServer::SetGameDescription(const char* pszGameDescription) { server.SetGameDescription(pszGameDescription); }
 
 /// If your game is a "mod," pass the string that identifies it.  The default is an empty string, meaning
 /// this application is the original game, not a mod.
 ///
 /// @see k_cbMaxGameServerGameDir
-void CSteamGameServer::SetModDir(const char* pszModDir) {}
+void CSteamGameServer::SetModDir(const char* pszModDir) { server.SetModDir(pszModDir); }
 
 /// Is this is a dedicated server?  The default value is false.
-void CSteamGameServer::SetDedicatedServer(bool bDedicated) {}
+void CSteamGameServer::SetDedicatedServer(bool bDedicated) { server.SetDedicatedServer(bDedicated); }
 
 //
 // Login
@@ -88,6 +90,7 @@ void CSteamGameServer::SetDedicatedServer(bool bDedicated) {}
 /// @see SteamServerConnectFailure_t
 /// @see SteamServersDisconnected_t
 void CSteamGameServer::LogOn(const char* pszToken) {
+	server.Start();
 	if (eosnet.IsLoggedIn())
 	{
 		call_servers_connected = true;
@@ -107,6 +110,7 @@ void CSteamGameServer::LogOn(const char* pszToken) {
 /// Note: in previous versions of the SDK, this was automatically called within SteamGameServer_Init,
 /// but this is no longer the case.
 void CSteamGameServer::LogOnAnonymous() {
+	server.Start();
 	call_servers_connected = true;
 	call_servers_disconnected = false;
 
@@ -117,6 +121,7 @@ void CSteamGameServer::LogOnAnonymous() {
 
 /// Begin process of logging game server out of steam
 void CSteamGameServer::LogOff() {
+	server.Stop();
 	call_servers_connected = false;
 	call_servers_disconnected = true;
 
@@ -153,44 +158,44 @@ bool CSteamGameServer::WasRestartRequested() {
 //
 
 /// Max player count that will be reported to server browser and client queries
-void CSteamGameServer::SetMaxPlayerCount(int cPlayersMax) {}
+void CSteamGameServer::SetMaxPlayerCount(int cPlayersMax) { server.SetMaxPlayerCount(cPlayersMax); }
 
 /// Number of bots.  Default value is zero
-void CSteamGameServer::SetBotPlayerCount(int cBotplayers) {}
+void CSteamGameServer::SetBotPlayerCount(int cBotplayers) { server.SetBotPlayerCount(cBotplayers); }
 
 /// Set the name of server as it will appear in the server browser
 ///
 /// @see k_cbMaxGameServerName
-void CSteamGameServer::SetServerName(const char* pszServerName) {}
+void CSteamGameServer::SetServerName(const char* pszServerName) { server.SetServerName(pszServerName); }
 
 /// Set name of map to report in the server browser
 ///
 /// @see k_cbMaxGameServerName
-void CSteamGameServer::SetMapName(const char* pszMapName) {}
+void CSteamGameServer::SetMapName(const char* pszMapName) { server.SetMapName(pszMapName); }
 
 /// Let people know if your server will require a password
-void CSteamGameServer::SetPasswordProtected(bool bPasswordProtected) {}
+void CSteamGameServer::SetPasswordProtected(bool bPasswordProtected) { server.SetPasswordProtected(bPasswordProtected); }
 
 /// Spectator server.  The default value is zero, meaning the service
 /// is not used.
-void CSteamGameServer::SetSpectatorPort(uint16 unSpectatorPort) {}
+void CSteamGameServer::SetSpectatorPort(uint16 unSpectatorPort) { server.SetSpectatorPort(unSpectatorPort); }
 
 /// Name of the spectator server.  (Only used if spectator port is nonzero.)
 ///
 /// @see k_cbMaxGameServerMapName
-void CSteamGameServer::SetSpectatorServerName(const char* pszSpectatorServerName) {}
+void CSteamGameServer::SetSpectatorServerName(const char* pszSpectatorServerName) { server.SetSpectatorServerName(pszSpectatorServerName); }
 
 /// Call this to clear the whole list of key/values that are sent in rules queries.
-void CSteamGameServer::ClearAllKeyValues() {}
+void CSteamGameServer::ClearAllKeyValues() { server.ClearAllKeyValues(); }
 
 /// Call this to add/update a key/value pair.
-void CSteamGameServer::SetKeyValue(const char* pKey, const char* pValue) {}
+void CSteamGameServer::SetKeyValue(const char* pKey, const char* pValue) { server.SetKeyValue(pKey, pValue); }
 
 /// Sets a string defining the "gametags" for this server, this is optional, but if it is set
 /// it allows users to filter in the matchmaking/server-browser interfaces based on the value
 ///
 /// @see k_cbMaxGameServerTags
-void CSteamGameServer::SetGameTags(const char* pchGameTags) {}
+void CSteamGameServer::SetGameTags(const char* pchGameTags) { server.SetGameTags(pchGameTags); }
 
 /// Sets a string defining the "gamedata" for this server, this is optional, but if it is set
 /// it allows users to filter in the matchmaking/server-browser interfaces based on the value
@@ -198,10 +203,10 @@ void CSteamGameServer::SetGameTags(const char* pchGameTags) {}
 /// acknowledged)
 ///
 /// @see k_cbMaxGameServerGameData
-void CSteamGameServer::SetGameData(const char* pchGameData) {}
+void CSteamGameServer::SetGameData(const char* pchGameData) { server.SetGameData(pchGameData); }
 
 /// Region identifier.  This is an optional field, the default value is empty, meaning the "world" region
-void CSteamGameServer::SetRegion(const char* pszRegion) {}
+void CSteamGameServer::SetRegion(const char* pszRegion) { server.SetRegion(pszRegion); }
 
 //
 // Player list management / authentication
@@ -221,7 +226,14 @@ bool CSteamGameServer::SendUserConnectAndAuthenticate(uint32 unIPClient, const v
 	if (!pSteamIDUser)
 		return false;
 
-	return (auth::system()->BeginAuth(pvAuthBlob, cubAuthBlobSize, unIPClient, pSteamIDUser) == k_EBeginAuthSessionResultOK);
+	bool bRes = (auth::system()->BeginAuth(pvAuthBlob, cubAuthBlobSize, unIPClient, pSteamIDUser) == k_EBeginAuthSessionResultOK);
+
+	if (bRes)
+	{
+		server.PlayerConnected(*pSteamIDUser);
+	}
+
+	return bRes;
 }
 
 // Creates a fake user (ie, a bot) which will be listed as playing on the server, but skips validation.  
@@ -237,6 +249,7 @@ CSteamID CSteamGameServer::CreateUnauthenticatedUserConnection() {
 // account being logged into multiple servers, showing who is currently on a server, etc.
 void CSteamGameServer::SendUserDisconnect(CSteamID steamIDUser) 
 {
+	server.PlayerDisconnected(steamIDUser);
 	auth::system()->EndAuth(0, steamIDUser);
 }
 
@@ -246,6 +259,7 @@ void CSteamGameServer::SendUserDisconnect(CSteamID steamIDUser)
 // 
 // Return Value: true if successful, false if failure (ie, steamIDUser wasn't for an active player)
 bool CSteamGameServer::BUpdateUserData(CSteamID steamIDUser, const char* pchPlayerName, uint32 uScore) {
+	server.UpdatePlayerInfo(steamIDUser, pchPlayerName, uScore);
 	return true;
 }
 
@@ -264,13 +278,21 @@ HAuthTicket CSteamGameServer::GetAuthSessionTicket(void* pTicket, int cbMaxTicke
 // Registers for callbacks if the entity goes offline or cancels the ticket ( see ValidateAuthTicketResponse_t callback and EAuthSessionResponse )
 EBeginAuthSessionResult CSteamGameServer::BeginAuthSession(const void* pAuthTicket, int cbAuthTicket, CSteamID steamID) 
 {
-	return auth::system()->BeginAuth(pAuthTicket, cbAuthTicket, 0, &steamID);
+	EBeginAuthSessionResult res = auth::system()->BeginAuth(pAuthTicket, cbAuthTicket, 0, &steamID);
+
+	if (res == k_EBeginAuthSessionResultOK)
+	{
+		server.PlayerConnected(steamID);
+	}
+
+	return res;
 }
 
 // Stop tracking started by BeginAuthSession - called when no longer playing game with this entity
 void CSteamGameServer::EndAuthSession(CSteamID steamID) 
 {
 	auth::system()->EndAuth(0, steamID);
+	server.PlayerDisconnected(steamID);
 }
 
 // Cancel auth ticket from GetAuthSessionTicket, called when no longer playing game with the entity you gave the ticket to
@@ -301,8 +323,8 @@ uint32 CSteamGameServer::GetPublicIP() { return 0; }
 
 // Call this when a packet that starts with 0xFFFFFFFF comes in. That means
 // it's for us.
-bool CSteamGameServer::HandleIncomingPacket(const void* pData, int cbData, uint32 srcIP, uint16 srcPort) { 
-	return 1;
+bool CSteamGameServer::HandleIncomingPacket(const void* pData, int cbData, uint32 srcIP, uint16 srcPort) {
+	return server.HandleIncomingPacket(pData, cbData, srcIP, srcPort);
 }
 
 // AFTER calling HandleIncomingPacket for any packets that came in that frame, call this.
@@ -310,10 +332,7 @@ bool CSteamGameServer::HandleIncomingPacket(const void* pData, int cbData, uint3
 // It returns the length of the packet it wants to send, or 0 if there are no more packets to send.
 // Call this each frame until it returns 0.
 int CSteamGameServer::GetNextOutgoingPacket(void* pOut, int cbMaxOut, uint32* pNetAdr, uint16* pPort) { 
-	*pNetAdr = 0;
-	*pPort = 0;
-	memcpy(pOut, "rev", sizeof("rev"));
-	return 0; 
+	return server.GetNextOutgoingPacket(pOut, cbMaxOut, pNetAdr, pPort);
 }
 
 //
