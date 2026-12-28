@@ -3,6 +3,7 @@
 #endif
 #include "steamfriends.h"
 #include "logging.h"
+#include "../steamid_mgr.h"
 
 #ifdef REVEMU_ENABLE_EOS
 #include "steamclient/networking/eos_networking.h"
@@ -137,7 +138,7 @@ int CSteamFriends::GetFriendCount(int iFriendFlags) { return 1; }
 // iFriendsFlags must be the same value as used in GetFriendCount()
 // the returned CSteamID can then be used by all the functions below to access details about the user
 CSteamID CSteamFriends::GetFriendByIndex(int iFriend, int iFriendFlags) 
-{ return generateSteamIDUser(); }
+{ return steamidmgr.GetIndividualID(); }
 
 // returns a relationship to a user
 EFriendRelationship CSteamFriends::GetFriendRelationship(CSteamID steamIDFriend) {
@@ -212,7 +213,9 @@ bool CSteamFriends::HasFriend(CSteamID steamIDFriend, int iFriendFlags) {
 
 // clan (group) iteration and access functions
 int CSteamFriends::GetClanCount() { return 0; }
-CSteamID CSteamFriends::GetClanByIndex(int iClan) { return generateSteamIDClan(); }
+
+CSteamID CSteamFriends::GetClanByIndex(int iClan) { return steamidmgr.generateSteamIDClan(); }
+
 const char* CSteamFriends::GetClanName(CSteamID steamIDClan) { return ""; }
 const char* CSteamFriends::GetClanTag(CSteamID steamIDClan) { return ""; }
 // returns the most recent information we have about what's happening in a clan
@@ -233,7 +236,7 @@ int CSteamFriends::GetFriendCountFromSource(CSteamID steamIDSource)
 }
 CSteamID CSteamFriends::GetFriendFromSourceByIndex(CSteamID steamIDSource, int iFriend) 
 {
-	return generateSteamIDUser();
+	return steamidmgr.GetIndividualID();
 }
 
 // returns true if the local user can see that steamIDUser is a member or in steamIDSource
@@ -317,7 +320,7 @@ SteamAPICall_t CSteamFriends::RequestClanOfficerList(CSteamID steamIDClan)
 
 // returns the steamID of the clan owner
 CSteamID CSteamFriends::GetClanOwner(CSteamID steamIDClan) {
-	return generateSteamIDUser();
+	return steamidmgr.GetIndividualID();
 }
 // returns the number of officers in a clan (including the owner)
 int CSteamFriends::GetClanOfficerCount(CSteamID steamIDClan) {
@@ -325,7 +328,7 @@ int CSteamFriends::GetClanOfficerCount(CSteamID steamIDClan) {
 }
 // returns the steamID of a clan officer, by index, of range [0,GetClanOfficerCount)
 CSteamID CSteamFriends::GetClanOfficerByIndex(CSteamID steamIDClan, int iOfficer) {
-	return generateSteamIDAnonUser();
+	return steamidmgr.GetIndividualID();
 }
 // if current user is chat restricted, he can't send or receive any text/voice chat messages.
 uint32 CSteamFriends::GetUserRestrictions() {
@@ -346,7 +349,7 @@ bool CSteamFriends::InviteUserToGame(CSteamID steamIDFriend, const char* pchConn
 
 // recently-played-with friends iteration
 int CSteamFriends::GetCoplayFriendCount() { return 0; }
-CSteamID CSteamFriends::GetCoplayFriend(int iCoplayFriend) { return generateSteamIDUser(); }
+CSteamID CSteamFriends::GetCoplayFriend(int iCoplayFriend) { return steamidmgr.GetIndividualID(); }
 int CSteamFriends::GetFriendCoplayTime(CSteamID steamIDFriend) { return 0; }
 AppId_t CSteamFriends::GetFriendCoplayGame(CSteamID steamIDFriend) {
 	AppId_t appid;
@@ -358,7 +361,7 @@ AppId_t CSteamFriends::GetFriendCoplayGame(CSteamID steamIDFriend) {
 SteamAPICall_t CSteamFriends::JoinClanChatRoom(CSteamID steamIDClan) { return generateSteamAPICallID(); }
 bool CSteamFriends::LeaveClanChatRoom(CSteamID steamIDClan) { return true; }
 int CSteamFriends::GetClanChatMemberCount(CSteamID steamIDClan) { return 0; }
-CSteamID CSteamFriends::GetChatMemberByIndex(CSteamID steamIDClan, int iUser) { return generateSteamIDUser(); }
+CSteamID CSteamFriends::GetChatMemberByIndex(CSteamID steamIDClan, int iUser) { return steamidmgr.GetIndividualID(); }
 bool CSteamFriends::SendClanChatMessage(CSteamID steamIDClanChat, const char* pchText) { return false; }
 int CSteamFriends::GetClanChatMessage(CSteamID steamIDClanChat, int iMessage, void* prgchText, int cchTextMax, EChatEntryType* peChatEntryType, OUT_STRUCT() CSteamID* psteamidChatter) { return 0; }
 bool CSteamFriends::IsClanChatAdmin(CSteamID steamIDClanChat, CSteamID steamIDUser) { return false; }

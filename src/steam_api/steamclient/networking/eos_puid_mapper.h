@@ -67,6 +67,9 @@ private:
 
 	std::unordered_map<uint64, double> m_SteamQueryCooldown;
 	std::unordered_map<std::string, double> m_PuidQueryCooldown;
+
+	double m_NextResyncTime = 0.0;
+	void ResyncAllMappings();
 };
 
 extern PUIDMapper g_PUIDMapper;

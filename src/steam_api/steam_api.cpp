@@ -13,6 +13,7 @@
 #include "steamclient.h"
 #include "logging.h"
 #include "minidump.h"
+#include "steamid_mgr.h"
 
 #ifdef REVEMU_ENABLE_EOS
 #include "steamclient/networking/eos_networking.h"
@@ -186,18 +187,7 @@ S_API void S_CALLTYPE SteamAPI_RunCallbacks() {
 	receiver.Tick();
 	g_PUIDMapper.Update();
 	avatar.Tick();
-	// Логируем статус EOS только при его изменении
-	static int s_LastEOSLoggedIn = -1; // -1 = ещё не логировали
-	const int curEOSLoggedIn = eosnet.IsLoggedIn() ? 1 : 0;
-	if (curEOSLoggedIn != s_LastEOSLoggedIn)
-	{
-		s_LastEOSLoggedIn = curEOSLoggedIn;
-		if (curEOSLoggedIn == 1)
-		{
-			g_PUIDMapper.RegisterMapping(SteamUser()->GetSteamID().ConvertToUint64(), eosnet.GetLocalPUID().c_str());
-		}
-		Msg("EOS status: %i\n", curEOSLoggedIn);
-	}
+	steamidmgr.Tick();
 #endif
 
 	g_pSteamClient->RunCallbacks(true, false);

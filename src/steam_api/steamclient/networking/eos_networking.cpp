@@ -11,21 +11,15 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
+#include <array>
 #include <tier0/dbg.h>
 
 CEOSNet eosnet;
 
 static constexpr char FRAGMENT_MAGIC[4] = { 'F', 'R', 'A', 'G' };
 
-static void EOS_LOG(const char* fmt, ...)
-{
-    char buf[1024];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    Msg("[EOS] %s\n", buf);
-}
+DEFINE_LOGGING_CHANNEL_NO_TAGS(LOG_EPICONLINESERVICES, "online-services", 0, LS_MESSAGE, Color(250, 161, 92, 255));
 
 static const char* ResultToString(EOS_EResult r)
 {
@@ -45,10 +39,6 @@ static void WriteU16(char* p, uint16_t v)
     p[1] = static_cast<char>((v >> 8) & 0xFF);
 }
 
-// ---------------------------------------------------------------------------
-// Lifecycle & Auth
-// ---------------------------------------------------------------------------
-
 bool CEOSNet::Initialize(const CEOSNetConfig& config)
 {
     if (m_bInitialized)
@@ -58,7 +48,7 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
         config.DeploymentId.empty() || config.ClientId.empty() ||
         config.ClientSecret.empty())
     {
-        EOS_LOG("Initialize: FAILED — missing credentials");
+        Log_Msg(LOG_EPICONLINESERVICES, "Initialize: FAILED — missing credentials\n");
         return false;
     }
 
@@ -80,7 +70,7 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     EOS_EResult res = EOS_Initialize(&InitOpts);
     if (res != EOS_EResult::EOS_Success && res != EOS_EResult::EOS_AlreadyConfigured)
     {
-        EOS_LOG("Initialize: EOS_Initialize failed (%s)", ResultToString(res));
+        Log_Msg(LOG_EPICONLINESERVICES, "Initialize: EOS_Initialize failed (%s)\n", ResultToString(res));
         return false;
     }
 
@@ -107,7 +97,7 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     m_Platform = EOS_Platform_Create(&PlatformOpts);
     if (!m_Platform)
     {
-        EOS_LOG("Initialize: EOS_Platform_Create failed");
+        Log_Msg(LOG_EPICONLINESERVICES, "Initialize: EOS_Platform_Create failed\n");
         EOS_Shutdown();
         return false;
     }
@@ -116,7 +106,7 @@ bool CEOSNet::Initialize(const CEOSNetConfig& config)
     m_HConnect = EOS_Platform_GetConnectInterface(m_Platform);
     if (!m_HP2P || !m_HConnect)
     {
-        EOS_LOG("Initialize: failed to get P2P or Connect interface");
+        Log_Msg(LOG_EPICONLINESERVICES, "Initialize: failed to get P2P or Connect interface\n");
         Shutdown();
         return false;
     }
@@ -147,6 +137,11 @@ void CEOSNet::Shutdown()
         m_ConnNotifyId = EOS_INVALID_NOTIFICATIONID;
     }
 
+    m_bPendingConnectivityCheck = false;
+    m_NextLocalCheckTime = 0.0;
+    m_NextConnectivityTime = 0.0;
+    m_bWasConnectedOnce = false;
+
     m_Assemblies.clear();
     m_LocalUserId = nullptr;
     m_HP2P = nullptr;
@@ -161,13 +156,15 @@ void CEOSNet::Shutdown()
     }
 
     EOS_Shutdown();
-    EOS_LOG("Shutdown complete");
+    Log_Msg(LOG_EPICONLINESERVICES, "Shutdown complete\n");
 }
 
 void CEOSNet::Tick()
 {
     if (m_Platform)
         EOS_Platform_Tick(m_Platform);
+
+    UpdateConnectionState();
 }
 
 void CEOSNet::StartConnectLogin()
@@ -193,7 +190,11 @@ void CEOSNet::OnLoginComplete(EOS_ProductUserId localUserId)
     m_LocalUserId = localUserId;
     m_bLoggedIn = true;
 
-    // Регистрируем автопринятие P2P-соединений ТОЛЬКО после получения m_LocalUserId
+    const double now = Plat_FloatTime();
+    m_NextLocalCheckTime = now + LOCAL_STATUS_CHECK_INTERVAL;
+    m_NextConnectivityTime = now + CONNECTIVITY_CHECK_INTERVAL;
+    m_bPendingConnectivityCheck = false;
+
     EOS_P2P_SocketId sockId = MakeSocketId(m_Config.DefaultSocketName.c_str());
     EOS_P2P_AddNotifyPeerConnectionRequestOptions ReqOpts = {};
     ReqOpts.ApiVersion = EOS_P2P_ADDNOTIFYPEERCONNECTIONREQUEST_API_LATEST;
@@ -203,7 +204,7 @@ void CEOSNet::OnLoginComplete(EOS_ProductUserId localUserId)
     m_ConnNotifyId = EOS_P2P_AddNotifyPeerConnectionRequest(
         m_HP2P, &ReqOpts, this, OnIncomingConnectionRequest);
 
-    EOS_LOG("Login OK, PUID=%s", GetLocalPUID().c_str());
+    Log_Msg(LOG_EPICONLINESERVICES, "Login OK, PUID=%s\n", GetLocalPUID().c_str());
 }
 
 void EOS_CALL CEOSNet::OnCreateDeviceId(const EOS_Connect_CreateDeviceIdCallbackInfo* Data)
@@ -219,7 +220,7 @@ void EOS_CALL CEOSNet::OnCreateDeviceId(const EOS_Connect_CreateDeviceIdCallback
     }
     else
     {
-        EOS_LOG("CreateDeviceId failed: %s", ResultToString(Data->ResultCode));
+        Log_Msg(LOG_EPICONLINESERVICES, "CreateDeviceId failed: %s\n", ResultToString(Data->ResultCode));
     }
 }
 
@@ -242,7 +243,7 @@ void EOS_CALL CEOSNet::OnConnectLogin(const EOS_Connect_LoginCallbackInfo* Data)
     }
     else
     {
-        EOS_LOG("ConnectLogin failed: %s", ResultToString(Data->ResultCode));
+        Log_Msg(LOG_EPICONLINESERVICES, "ConnectLogin failed: %s\n", ResultToString(Data->ResultCode));
     }
 }
 
@@ -255,7 +256,7 @@ void EOS_CALL CEOSNet::OnCreateUser(const EOS_Connect_CreateUserCallbackInfo* Da
     if (Data->ResultCode == EOS_EResult::EOS_Success)
         self->OnLoginComplete(Data->LocalUserId);
     else
-        EOS_LOG("CreateUser failed: %s", ResultToString(Data->ResultCode));
+        Log_Msg(LOG_EPICONLINESERVICES, "CreateUser failed: %s\n", ResultToString(Data->ResultCode));
 }
 
 void EOS_CALL CEOSNet::OnIncomingConnectionRequest(const EOS_P2P_OnIncomingConnectionRequestInfo* Data)
@@ -276,7 +277,7 @@ void EOS_CALL CEOSNet::OnIncomingConnectionRequest(const EOS_P2P_OnIncomingConne
     char remoteBuf[EOS_PRODUCTUSERID_MAX_LENGTH + 1] = {};
     int32_t len = sizeof(remoteBuf);
     EOS_ProductUserId_ToString(Data->RemoteUserId, remoteBuf, &len);
-    EOS_LOG("Accepted P2P connection from %s (%s)", remoteBuf, ResultToString(res));
+    Log_Msg(LOG_EPICONLINESERVICES, "Accepted P2P connection from %s (%s)\n", remoteBuf, ResultToString(res));
 }
 
 std::string CEOSNet::GetLocalPUID() const
@@ -295,7 +296,7 @@ std::string CEOSNet::GetLocalPUID() const
 void CEOSNet::LogStatus() const
 {
     const std::string puid = GetLocalPUID();
-    EOS_LOG("Status: init=%d loggedIn=%d PUID=%s",
+    Log_Msg(LOG_EPICONLINESERVICES, "Status: init=%d loggedIn=%d PUID=%s\n",
         (int)m_bInitialized, (int)m_bLoggedIn, puid.empty() ? "<none>" : puid.c_str());
 }
 
@@ -306,10 +307,6 @@ EOS_P2P_SocketId CEOSNet::MakeSocketId(const char* name) const
     std::strncpy(socketId.SocketName, name, EOS_P2P_SOCKETID_SOCKETNAME_SIZE - 1);
     return socketId;
 }
-
-// ---------------------------------------------------------------------------
-// P2P Send & Receive
-// ---------------------------------------------------------------------------
 
 ESendResult CEOSNet::SendP2PPacket(const char* dest_puid, const char* data, int size, int channel)
 {
@@ -366,7 +363,7 @@ ESendResult CEOSNet::SendP2PPacket(const char* dest_puid, const char* data, int 
         EOS_EResult r = EOS_P2P_SendPacket(m_HP2P, &Opts);
         if (r != EOS_EResult::EOS_Success)
         {
-            EOS_LOG("SendFragment %u/%u (ch %u) failed: %s", i, partCount, ch, ResultToString(r));
+            Log_Msg(LOG_EPICONLINESERVICES, "SendFragment %u/%u (ch %u) failed: %s\n", i, partCount, ch, ResultToString(r));
             return SendOffline;
         }
     }
@@ -466,7 +463,7 @@ EReceiveResult CEOSNet::ReceiveP2PPacket(char* data, int* size, char* from_puid,
 
         if (res != EOS_EResult::EOS_Success)
         {
-            EOS_LOG("ReceivePacket (ch %u) error: %s", targetCh, ResultToString(res));
+            Log_Msg(LOG_EPICONLINESERVICES, "ReceivePacket (ch %u) error: %s\n", targetCh, ResultToString(res));
             break;
         }
 
@@ -508,4 +505,88 @@ EReceiveResult CEOSNet::ReceiveP2PPacket(char* data, int* size, char* from_puid,
     }
 
     return NoPackets;
+}
+
+void CEOSNet::UpdateConnectionState()
+{
+    if (!m_HConnect || !m_LocalUserId)
+        return;
+
+    const double now = Plat_FloatTime();
+
+    if (now >= m_NextLocalCheckTime)
+    {
+        m_NextLocalCheckTime = now + LOCAL_STATUS_CHECK_INTERVAL;
+
+        const EOS_ELoginStatus status = EOS_Connect_GetLoginStatus(m_HConnect, m_LocalUserId);
+        const bool bLocallyLoggedIn = (status == EOS_ELoginStatus::EOS_LS_LoggedIn);
+
+        if (!bLocallyLoggedIn)
+        {
+            if (m_bLoggedIn)
+            {
+                Log_Msg(LOG_EPICONLINESERVICES, "Local status: NOT logged in\n");
+                m_bLoggedIn = false;
+            }
+            m_bProbeFailed = false;
+        }
+        else if (!m_bProbeFailed)
+        {
+            if (!m_bLoggedIn)
+            {
+                Log_Msg(LOG_EPICONLINESERVICES, "Local status: logged in\n");
+                m_bLoggedIn = true;
+            }
+        }
+    }
+
+    if (!m_bPendingConnectivityCheck && now >= m_NextConnectivityTime)
+    {
+        m_NextConnectivityTime = now + CONNECTIVITY_CHECK_INTERVAL;
+        if (m_bLoggedIn || m_bProbeFailed)
+            CheckConnectivity();
+    }
+}
+
+void CEOSNet::CheckConnectivity()
+{
+    EOS_Connect_QueryProductUserIdMappingsOptions Opts = {};
+    Opts.ApiVersion = EOS_CONNECT_QUERYPRODUCTUSERIDMAPPINGS_API_LATEST;
+    Opts.LocalUserId = m_LocalUserId;
+
+    EOS_ProductUserId target = m_LocalUserId;
+    Opts.ProductUserIds = &target;
+    Opts.ProductUserIdCount = 1;
+
+    EOS_Connect_QueryProductUserIdMappings(
+        m_HConnect, &Opts, this, OnConnectivityCheck);
+
+    m_bPendingConnectivityCheck = true;
+}
+
+void EOS_CALL CEOSNet::OnConnectivityCheck(
+    const EOS_Connect_QueryProductUserIdMappingsCallbackInfo* Data)
+{
+    if (!Data || !Data->ClientData)
+        return;
+
+    auto* self = static_cast<CEOSNet*>(Data->ClientData);
+    self->m_bPendingConnectivityCheck = false;
+
+    if (Data->ResultCode == EOS_EResult::EOS_Success)
+    {
+        if (self->m_bProbeFailed)
+        {
+            Log_Msg(LOG_EPICONLINESERVICES, "Connectivity restored\n");
+            self->m_bProbeFailed = false;
+        }
+        if (!self->m_bLoggedIn)
+            self->m_bLoggedIn = true;
+        return;
+    }
+
+    Log_Msg(LOG_EPICONLINESERVICES,
+        "Connectivity check failed: %s\n", ResultToString(Data->ResultCode));
+    self->m_bProbeFailed = true;
+    self->m_bLoggedIn = false;
 }

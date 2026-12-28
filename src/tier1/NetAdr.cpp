@@ -280,6 +280,15 @@ bool netadr_t::SetFromString( const char *pch, bool bUseDNS )
 {
 	Clear();
 
+	if (id.SetFromSteam2String(pch, k_EUniversePublic))
+	{
+		if (id.IsValid())
+		{
+			type = NA_STEAMNET;
+			return true;
+		}
+	}
+
 	id.SetFromString(pch, k_EUniverseInvalid);
 	if (id.IsValid())
 	{

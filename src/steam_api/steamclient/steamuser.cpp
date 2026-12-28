@@ -3,9 +3,9 @@
 #include "auth.h"
 #include "logging.h"
 #include "tier0/dbg.h"
+#include "../steamid_mgr.h"
 
 extern CLoggingFile* Logger;
-extern CSteamID g_uSteamID;
 
 DECLARE_LOGGING_CHANNEL(LOG_REV);
 
@@ -37,7 +37,7 @@ HSteamUser CSteamUser::GetHSteamUser(void)
 // The Steam client will automatically be trying to recreate the connection as often as possible.
 bool CSteamUser::BLoggedOn(void)
 {
-	if (!g_uSteamID.IsValid())
+	if (!steamidmgr.GetIndividualID().IsValid())
 		return false;
 
 	return true;
@@ -47,13 +47,7 @@ bool CSteamUser::BLoggedOn(void)
 // a CSteamID is a unique identifier for an account, and used to differentiate users in all parts of the Steamworks API
 CSteamID CSteamUser::GetSteamID(void)
 {
-	if (!g_uSteamID.IsValid())
-	{
-		// try to update some values in steam id... idk why it is invalid sometimes
-		g_uSteamID.Set(g_uSteamID.GetAccountID(), k_EUniversePublic, k_EAccountTypeIndividual);
-	}
-
-	return g_uSteamID;
+	return steamidmgr.GetIndividualID();
 }
 
 // InitiateGameConnection() starts the state machine for authenticating the game client with the game server

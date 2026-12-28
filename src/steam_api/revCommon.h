@@ -75,12 +75,7 @@ bool check_timedout(std::chrono::high_resolution_clock::time_point old, double t
 void randombytes(uint8* buf, size_t size);
 
 SteamAPICall_t generateSteamAPICallID();
-CSteamID generateSteamIDUser();
-CSteamID generateSteamIDAnonUser();
-CSteamID generateSteamIDGameServer();
-CSteamID generateSteamIDAnonServer();
-CSteamID generateSteamIDLobby();
-CSteamID generateSteamIDClan();
+
 
 extern std::recursive_mutex global_mutex;
 

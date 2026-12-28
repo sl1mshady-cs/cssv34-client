@@ -420,24 +420,34 @@ idnewt
 idnewt:28000
 192.246.40.70
 192.246.40.70:28000
+[U:1:12345678]
+[A:1:234567891:0]
+STEAM_0:0:1234567
 =============
 */
-bool NET_StringToAdr ( const char *s, netadr_t *a)
+bool NET_StringToAdr(const char* s, netadr_t* a)
 {
 	struct sockaddr saddr;
 
 	char address[128];
-	
-	Q_strncpy( address, s, sizeof(address) );
 
-	if ( !Q_strncmp( address, "localhost", 10 ) || !Q_strncmp( address, "localhost:", 10 ) )
+	Q_strncpy(address, s, sizeof(address));
+
+	if (!Q_strncmp(address, "localhost", 10) || !Q_strncmp(address, "localhost:", 10))
 	{
 		// subsitute 'localhost' with '127.0.0.1", both have 9 chars
 		// this way we can resolve 'localhost' without DNS and still keep the port
-		Q_memcpy( address, "127.0.0.1", 9 );
+		Q_memcpy(address, "127.0.0.1", 9);
 	}
 
 	CSteamID id;
+
+	if (id.SetFromSteam2String(s, k_EUniversePublic) && id.IsValid())
+	{
+		a->SetFromString(s);
+		return true;
+	}
+
 	id.SetFromString(s, k_EUniverseInvalid);
 	if (id.IsValid())
 	{
@@ -445,10 +455,10 @@ bool NET_StringToAdr ( const char *s, netadr_t *a)
 		return true;
 	}
 
-	if ( !NET_StringToSockaddr (address, &saddr) )
+	if (!NET_StringToSockaddr(address, &saddr))
 		return false;
-		
-	a->SetFromSockadr( &saddr );
+
+	a->SetFromSockadr(&saddr);
 
 	return true;
 }

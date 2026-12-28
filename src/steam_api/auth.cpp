@@ -5,13 +5,12 @@
 #include "logging.h"
 #include "steamclient.h"
 #include "auth.h"
+#include "steamid_mgr.h"
 
 extern CLoggingFile* Logger;
 extern bool g_bLogging;
 
-extern CSteamID g_uSteamID;
 extern char g_szHostID[128];
-extern uint32 g_hostHash;
 
 // TODO: add rev.ini support
 bool g_bAllowNonRev = false;
@@ -129,7 +128,7 @@ const char* GetAuthStatusString(EAuthStatus status)
 void CAuthSystem::LogStats(bool bConnecting, bool bDisconnecting, TRevUserValidationHandle* handle)
 {
 	const char* clientIP = inet_ntoa(*(in_addr*)&handle->uClientIP);
-	const char* steamID = handle->uSteamID.RenderAsSteam2String();
+	const char* steamID = handle->uSteamID.Render();
 	const char* clientType = GetClientTypeString(handle->eClientType);
 
 	if (bConnecting)
@@ -199,21 +198,23 @@ ESteamError CAuthSystem::GenerateTicket(void* buf, unsigned int buflen, unsigned
 {
 	*ticketlen = 0;
 
+	CSteamID steamID = steamidmgr.GetIndividualID();
+
 	if (!buf)
 		return eSteamErrorBadArg;
-	else if (!g_uSteamID.IsValid())
+	else if (!steamID.IsValid())
 		return eSteamErrorLoginFailed;
 
 	// ticket
 	TRevTicket revTicket{};
 
 	revTicket.version = REVTICKET_VERSION_74;	// +4
-	revTicket.hash = g_hostHash;				// +8
+	revTicket.hash = steamidmgr.GetHWIDHash();	// +8
 	revTicket.signature = REVTICKET_SIGNATURE;	// +16
-	revTicket.steamID = *(uint64*)&g_uSteamID;	// +24
+	revTicket.steamID = *(uint64*)&steamID;	// +24
 
 	// +152
-	strncpy(revTicket.hwid, g_szHostID, sizeof(g_szHostID));
+	strncpy(revTicket.hwid, steamidmgr.GetHWID().c_str(), steamidmgr.GetHWID().size());
 
 	// copy ticket to output buffer
 	memcpy(buf, &revTicket, sizeof(TRevTicket));
@@ -242,7 +243,7 @@ void CAuthSystem::GetAuthTicket(void* pTicket, int cbMaxTicket, uint32* pcbTicke
 	case eSteamErrorNone: {
 		// write some debug logs
 		PRINT_DEBUG("GetAuthTicket: size %u, steamID <%s> %s", 
-			*pcbTicket, g_uSteamID.RenderAsSteam2String(), g_uSteamID.Render());
+			*pcbTicket, steamidmgr.GetIndividualID().RenderAsSteam2String(), steamidmgr.GetIndividualID().Render());
 		break;
 	}
 	default:
@@ -435,7 +436,7 @@ bool CAuthSystem::FinishTicketValidation(TRevUserValidationHandle** recvHandle, 
 
 		// verify hash
 		uint32 hash = JSHash(pRevTicket->hwid, strlen(pRevTicket->hwid));
-
+		
 		if (hash != pRevTicket->hash) {
 			sprintf(hRevHandle->szDetails, "%u != %u", hash, pRevTicket->hash);
 			hRevHandle->eAuthStatus = eAuthStatus_TicketCorruptHWID;

@@ -15,6 +15,7 @@
 #include "./logging.h"
 #include "tier0/dbg.h"
 #include "tier1/convar.h"
+#include "steamid_mgr.h"
 
 #ifdef REVEMU_ENABLE_EOS
 #include "steamclient/networking/eos_networking.h"
@@ -33,18 +34,11 @@ char g_chMasterServer[255] = "91.218.230.217:27011";
 bool g_bLogging = true;
 CLoggingFile* Logger;
 
-CSteamID g_uSteamID;
 char g_szHostID[128];
 
 BOOL bSteamStartup = FALSE;
-uint32 g_hostHash = 0;
 
 DEFINE_LOGGING_CHANNEL_NO_TAGS(LOG_REVEMU, "rev-emu", 0, LS_MESSAGE, Color(250, 161, 92, 255));
-
-CON_COMMAND(rev_print_steamid, "Prints SteamID")
-{
-    Log_Msg(LOG_REVEMU, "Your SteamID: %s (%s)\n", g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
-}
 
 /*
 static char masterServers[][37] =
@@ -210,38 +204,6 @@ SteamAPICall_t generateSteamAPICallID() {
     return a;
 }
 
-CSteamID generateSteamIDUser()
-{
-    return CSteamID(generateAccountID(), k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeIndividual);
-}
-
-CSteamID generateSteamIDAnonUser()
-{
-    return CSteamID(generateAccountID(), k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeAnonUser);
-}
-
-
-CSteamID generateSteamIDGameServer()
-{
-    return CSteamID(generateAccountID(), k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeGameServer);
-}
-
-CSteamID generateSteamIDAnonServer()
-{
-    return CSteamID(generateAccountID(), k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeAnonGameServer);
-}
-
-CSteamID generateSteamIDLobby()
-{
-    return CSteamID(generateAccountID(), k_EChatInstanceFlagLobby | k_EChatInstanceFlagMMSLobby, k_EUniversePublic, k_EAccountTypeChat);
-}
-
-CSteamID generateSteamIDClan()
-{
-    return CSteamID(generateAccountID(), k_EChatInstanceFlagClan, k_EUniversePublic, k_EAccountTypeChat);
-}
-
-
 bool check_timedout(std::chrono::high_resolution_clock::time_point old, double timeout,
 	std::chrono::high_resolution_clock::time_point now)
 {
@@ -280,11 +242,6 @@ int S_CALLTYPE steam_startup()
 
 	snprintf(g_szHostID, 16 * sizeof(char), "%u", hostID);
 
-    g_hostHash = JSHash(g_szHostID, strlen(g_szHostID));
-
-	// initialize steamid
-	g_uSteamID = CSteamID(g_hostHash*2, k_unSteamUserDesktopInstance, k_EUniversePublic, k_EAccountTypeIndividual);
-
 	// store cwd
 	char szCurrentDir[260];
 	getcwd(szCurrentDir, sizeof(szCurrentDir));
@@ -306,7 +263,6 @@ int S_CALLTYPE steam_startup()
     
 	Logger = new CLoggingFile(szLoggingDir);
 	Logger->Write("Startup\n");
-	Logger->Write("Logged on as %s: %s <%s>\n", g_chName, g_uSteamID.Render(), g_uSteamID.RenderAsSteam2String());
 
 #ifdef REVEMU_ENABLE_EOS
     CEOSNetConfig cfg;
@@ -325,6 +281,8 @@ int S_CALLTYPE steam_startup()
     SteamUtils()->SetAvatarFile("avatar.png");
 #endif
 
+    steamidmgr.Initialize();
+
 	return 1;
 }
 
@@ -335,6 +293,9 @@ int S_CALLTYPE steam_shutdown()
 {
 	if (!bSteamStartup)
 		return 0;
+
+    steamidmgr.Shutdown();
+
 #ifdef REVEMU_ENABLE_EOS
     avatar.Shutdown();
     eosnet.Shutdown();

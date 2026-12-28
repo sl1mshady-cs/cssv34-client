@@ -240,9 +240,6 @@ public:
 	bool call_servers_disconnected;
 	
 private:
-	// gameserver steamid
-	CSteamID m_uSteamID;
-
 	std::chrono::high_resolution_clock::time_point logon_time;
 	std::chrono::high_resolution_clock::time_point logoff_time;
 

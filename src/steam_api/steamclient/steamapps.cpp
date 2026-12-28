@@ -1,8 +1,8 @@
 #include "revCommon.h"
 #include "steamapps.h"
+#include "../steamid_mgr.h"
 
 extern char g_chLang[20];
-extern CSteamID g_uSteamID;
 
 CSteamApps::CSteamApps()
 {
@@ -116,7 +116,7 @@ bool CSteamApps::BIsAppInstalled(AppId_t appID) {
 
 // returns the SteamID of the original owner. If different from current user, it's borrowed
 CSteamID CSteamApps::GetAppOwner() {
-	return g_uSteamID;
+	return steamidmgr.GetIndividualID();
 }
 
 // Returns the associated launch param if the game is run via steam://run/<appid>//?param1=value1{}param2=value2{}param3=value3 etc.

@@ -425,7 +425,10 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 		if ( SteamGameServer() )
 		{
 			uint32 ip = SteamGameServer()->GetPublicIP();
-			MsgAndLog( "   Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
+			if (ip != 0xFFFFFFFF && ip != 0x00000000)
+			{
+				MsgAndLog( "   Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
+			}
 		}
 	}
 

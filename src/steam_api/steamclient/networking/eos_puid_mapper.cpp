@@ -1,9 +1,13 @@
 #include "eos_puid_mapper.h"
 #include <cstring>
+#include "tier0/logging.h"
 
 PUIDMapper g_PUIDMapper;
 
 static constexpr double QUERY_COOLDOWN_SEC = 3.0;
+static constexpr double RESYNC_INTERVAL_SEC = 15.0 * 60.0;
+
+DEFINE_LOGGING_CHANNEL_NO_TAGS(LOG_MAPPER, "mapper", 0, LS_MESSAGE, Color(250, 161, 92, 255));
 
 static void CloseSocketHandle(SocketHandle sock)
 {
@@ -153,6 +157,18 @@ void PUIDMapper::Update()
 			RegisterMapping(pkt->steamId, safePuid, false);
 		}
 	}
+
+	const double now = Plat_FloatTime();
+
+	if (m_NextResyncTime == 0.0)
+	{
+		m_NextResyncTime = now + RESYNC_INTERVAL_SEC;
+	}
+	else if (now >= m_NextResyncTime)
+	{
+		ResyncAllMappings();
+		m_NextResyncTime = now + RESYNC_INTERVAL_SEC;
+	}
 }
 
 void PUIDMapper::RegisterMapping(uint64 steamId, const char* puid, bool sendToServer)
@@ -221,4 +237,21 @@ uint64 PUIDMapper::GetSteamID(const char* puid)
 	}
 
 	return 0;
+}
+
+void PUIDMapper::ResyncAllMappings()
+{
+	if (m_SteamToPuid.empty())
+		return;
+
+	for (const auto& entry : m_SteamToPuid)
+	{
+		MapperPacket pkt{};
+		pkt.type = static_cast<uint8>(EMapperPacketType::Register);
+		pkt.steamId = entry.first;
+		CopyPuidSafe(pkt.puid, entry.second.c_str());
+		SendPacket(pkt);
+	}
+
+	Log_Msg(LOG_MAPPER, "Resynced %i mappings", m_SteamToPuid.size());
 }

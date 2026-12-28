@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "steam/steamclientpublic.h"
+
 enum EReceiveResult
 {
     NoPackets = 0,
@@ -98,6 +100,21 @@ private:
     static void EOS_CALL OnConnectLogin(const EOS_Connect_LoginCallbackInfo* Data);
     static void EOS_CALL OnCreateUser(const EOS_Connect_CreateUserCallbackInfo* Data);
     static void EOS_CALL OnIncomingConnectionRequest(const EOS_P2P_OnIncomingConnectionRequestInfo* Data);
+
+    static constexpr double CONNECTIVITY_CHECK_INTERVAL = 5.0;
+    static constexpr double LOCAL_STATUS_CHECK_INTERVAL = 1.0;
+
+    double m_NextLocalCheckTime = 0.0;
+    double m_NextConnectivityTime = 0.0;
+    bool   m_bPendingConnectivityCheck = false;
+    bool   m_bWasConnectedOnce = false;
+    bool   m_bProbeFailed = false;
+
+    void UpdateConnectionState();
+    void CheckConnectivity();
+
+    static void EOS_CALL OnConnectivityCheck(
+        const EOS_Connect_QueryProductUserIdMappingsCallbackInfo* Data);
 };
 
 extern CEOSNet eosnet;

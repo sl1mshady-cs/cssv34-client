@@ -5,6 +5,7 @@ target_sources(steam_api PRIVATE
     steam_api.cpp
     steam.cpp
     steamclient.cpp
+    steamid_mgr.cpp
     callback_system.cpp
     ../common/steamid.cpp
     murmur32.cpp

@@ -3,6 +3,10 @@
 #include "steamgameserver.h"
 #include "auth.h"
 #include "murmur32.h"
+#include "../steamid_mgr.h"
+#include "networking/eos_puid_mapper.h"
+#include "networking/eos_networking.h"
+#include "tier0/dbg.h"
 
 #define GS_ID_HASHING_KEY "__REV_ANONONYMOUS_GAME_SERVER__"
 #define GS_ID_SEED 0x60783A
@@ -10,13 +14,11 @@
 // anything lower than that can only be achieved via spoofing
 #define MIN_ALLOWED_ACCOUNT_ID 3072
 
-extern CSteamID g_uSteamID;
 extern CLoggingFile* Logger;
 
 CSteamGameServer::CSteamGameServer(class SteamCallbacks* callbacks)
 {
 	this->callbacks = callbacks;
-	m_uSteamID = k_steamIDNil;
 }
 
 CSteamGameServer::~CSteamGameServer()
@@ -86,6 +88,17 @@ void CSteamGameServer::SetDedicatedServer(bool bDedicated) {}
 /// @see SteamServerConnectFailure_t
 /// @see SteamServersDisconnected_t
 void CSteamGameServer::LogOn(const char* pszToken) {
+	if (eosnet.IsLoggedIn())
+	{
+		call_servers_connected = true;
+		call_servers_disconnected = false;
+
+		steamidmgr.UpdateMappings(true); // bAsGameServer
+
+		logon_time = std::chrono::high_resolution_clock::now();
+
+		return;
+	}
 	LogOnAnonymous();
 }
 
@@ -94,26 +107,20 @@ void CSteamGameServer::LogOn(const char* pszToken) {
 /// Note: in previous versions of the SDK, this was automatically called within SteamGameServer_Init,
 /// but this is no longer the case.
 void CSteamGameServer::LogOnAnonymous() {
-	m_uSteamID.CreateBlankAnonLogon(k_EUniversePublic);
-
-	byte key[32] = GS_ID_HASHING_KEY;
-
-	// Server has 256 steam id variations
-	uint32 accountID = murmur3_32(key, sizeof(key), GS_ID_SEED + (uint32)Plat_FloatTime());
-	m_uSteamID.SetAccountID(accountID);
-
 	call_servers_connected = true;
 	call_servers_disconnected = false;
+
+	steamidmgr.UpdateMappings(true); // bAsGameServer
 
 	logon_time = std::chrono::high_resolution_clock::now();
 }
 
 /// Begin process of logging game server out of steam
 void CSteamGameServer::LogOff() {
-	m_uSteamID.Clear();
-
 	call_servers_connected = false;
 	call_servers_disconnected = true;
+
+	steamidmgr.UpdateMappings(false); // bAsGameServer
 
 	logoff_time = std::chrono::high_resolution_clock::now();
 }
@@ -121,7 +128,7 @@ void CSteamGameServer::LogOff() {
 // status functions
 bool CSteamGameServer::BLoggedOn() {
 
-	return (logged_in && (m_uSteamID.GetAccountID() != 0));
+	return (logged_in && (steamidmgr.GetGameServerID().GetAccountID() != 0));
 }
 
 bool CSteamGameServer::BSecure() {
@@ -132,7 +139,7 @@ bool CSteamGameServer::BSecure() {
 }
 
 CSteamID CSteamGameServer::GetSteamID() {
-	return m_uSteamID;
+	return steamidmgr.GetGameServerID();
 }
 
 /// Returns true if the master server has requested a restart.
@@ -290,7 +297,7 @@ SteamAPICall_t CSteamGameServer::GetServerReputation() { return 1; }
 // Returns the public IP of the server according to Steam, useful when the server is 
 // behind NAT and you want to advertise its IP in a lobby for other clients to directly
 // connect to
-uint32 CSteamGameServer::GetPublicIP() { return 1; }
+uint32 CSteamGameServer::GetPublicIP() { return 0; }
 
 // Call this when a packet that starts with 0xFFFFFFFF comes in. That means
 // it's for us.
