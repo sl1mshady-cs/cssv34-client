@@ -896,7 +896,7 @@ static void ParseWeaponString( const char *str, BuyPresetWeaponList& weapons, bo
 		if ( sscanf( tmpBuf, "%s %d%c", weaponBuf, &numClips, &clipModifier ) != 3 )
 			return;
 
-		CSWeaponID weaponID = AliasToWeaponID( weaponBuf );
+		CSWeaponID weaponID = (CSWeaponID)AliasToWeaponID( weaponBuf );
 		if ( weaponID != WEAPON_NONE )
 		{
 			const CCSWeaponInfo *info = GetWeaponInfo( weaponID );

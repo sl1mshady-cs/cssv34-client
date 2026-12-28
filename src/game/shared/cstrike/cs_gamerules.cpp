@@ -1202,38 +1202,6 @@ ConVar cl_autohelp(
 					}
 				}
 			}
-            
-            //=============================================================================
-            // HPE_BEGIN:
-            // [tj] Count up victims of area of effect damage for achievement purposes
-            //=============================================================================
-             
-            if (pCSExplosionVictim)
-			{
-				//If the bomb is exploding, set the attacker to the planter (we can't put this in the CTakeDamageInfo, since
-				//players aren't supposed to get credit for bomb kills)
-				if (isBomb)
-				{
-					CPlantedC4* bomb = static_cast<CPlantedC4*> (pInflictor);
-					if (bomb)
-					{
-						pCSExplosionAttacker = bomb->GetPlanter();
-					}
-				}
-
-				//Count check to make sure we killed an enemy player
-				if(	pCSExplosionAttacker &&                  
-					!pCSExplosionVictim->IsAlive() && 
-					wasAliveBeforeExplosion &&
-					pCSExplosionVictim->GetTeamNumber() != pCSExplosionAttacker->GetTeamNumber())               
-				{
-					numberOfEnemyPlayersKilledByThisExplosion++;
-				}
-			}             
-            //=============================================================================
-            // HPE_END
-            //=============================================================================
-            
 		}
 
 		//=============================================================================
@@ -4567,17 +4535,6 @@ ConVar cl_autohelp(
 			// Weapons with owners don't want to be removed..
 			if ( pWeapon )
 			{
-                //=============================================================================
-                // HPE_BEGIN:
-                // [dwenger] Handle round restart processing for the weapon.
-                //=============================================================================
-
-                pWeapon->OnRoundRestart();
-
-                //=============================================================================
-                // HPE_END
-                //=============================================================================
-
                 if ( pWeapon->ShouldRemoveOnRoundRestart() )
 				{
 					UTIL_Remove( pCur );

@@ -19,25 +19,25 @@
  * Fire our active weapon towards our current enemy
  * NOTE: Aiming our weapon is handled in RunBotUpkeep()
  */
-void CCSBot::FireWeaponAtEnemy( void )
+void CCSBot::FireWeaponAtEnemy(void)
 {
 	if (cv_bot_dont_shoot.GetBool())
 	{
 		return;
 	}
 
-	CBasePlayer *enemy = GetBotEnemy();
+	CBasePlayer* enemy = GetBotEnemy();
 	if (enemy == NULL)
 	{
 		return;
 	}
 
-	Vector myOrigin = GetCentroid( this );
+	Vector myOrigin = GetCentroid(this);
 
 	if (IsUsingSniperRifle())
 	{
 		// if we're using a sniper rifle, don't fire until we are standing still, are zoomed in, and not rapidly moving our view
-		if (!IsNotMoving() || IsWaitingForZoom() || !HasViewBeenSteady( GetProfile()->GetReactionTime() ) )
+		if (!IsNotMoving() || IsWaitingForZoom() || !HasViewBeenSteady(GetProfile()->GetReactionTime()))
 		{
 			return;
 		}
@@ -47,9 +47,9 @@ void CCSBot::FireWeaponAtEnemy( void )
 		GetTimeSinceAcquiredCurrentEnemy() >= GetProfile()->GetAttackDelay() &&
 		!IsSurprised())
 	{
-		if (!(IsRecognizedEnemyProtectedByShield() && IsPlayerFacingMe( enemy )) &&	// don't shoot at enemies behind shields
-			!IsReloading() && 
-			!IsActiveWeaponClipEmpty() && 
+		if (!(IsRecognizedEnemyProtectedByShield() && IsPlayerFacingMe(enemy)) &&	// dont shoot at enemies behind shields
+			!IsReloading() &&
+			!IsActiveWeaponClipEmpty() &&
 			//gpGlobals->curtime > m_reacquireTimestamp &&
 			IsEnemyVisible())
 		{
@@ -57,26 +57,17 @@ void CCSBot::FireWeaponAtEnemy( void )
 			Vector toAimSpot = m_aimSpot - EyePosition();
 			float rangeToEnemy = toAimSpot.NormalizeInPlace();
 
-			if ( IsUsingSniperRifle() )
-			{
-				// check our accuracy versus our target distance
-				float fProjectedSpread = rangeToEnemy * GetActiveCSWeapon()->GetInaccuracy();
-				float fRequiredSpread = IsUsing( WEAPON_AWP ) ? 50.0f : 25.0f;	// AWP will kill with any hit
-				if ( fProjectedSpread > fRequiredSpread )
-					return;
-			}
-
 			// get actual view direction vector
 			Vector aimDir = GetViewVector();
 
-			float onTarget = DotProduct( toAimSpot, aimDir );
+			float onTarget = DotProduct(toAimSpot, aimDir);
 
 			// aim more precisely with a sniper rifle
-			// because rifles' bullets spray, don't have to be very precise
+			// because rifles' bullets spray, dont have to be very precise
 			const float halfSize = (IsUsingSniperRifle()) ? HalfHumanWidth : 2.0f * HalfHumanWidth;
 
 			// aiming tolerance depends on how close the target is - closer targets subtend larger angles
-			float aimTolerance = (float)cos( atan( halfSize / rangeToEnemy ) );
+			float aimTolerance = (float)cos(atan(halfSize / rangeToEnemy));
 
 			if (onTarget > aimTolerance)
 			{
@@ -105,10 +96,10 @@ void CCSBot::FireWeaponAtEnemy( void )
 						if (rangeToEnemy < knifeRange)
 						{
 							// since we've given ourselves away - run!
-							ForceRun( 5.0f );
+							ForceRun(5.0f);
 
 							// if our prey is facing away, backstab him!
-							if (!IsPlayerFacingMe( enemy ))
+							if (!IsPlayerFacingMe(enemy))
 							{
 								SecondaryAttack();
 							}
@@ -116,7 +107,7 @@ void CCSBot::FireWeaponAtEnemy( void )
 							{
 								// randomly choose primary and secondary attacks with knife
 								const float knifeStabChance = 33.3f;
-								if (RandomFloat( 0, 100 ) < knifeStabChance)
+								if (RandomFloat(0, 100) < knifeStabChance)
 									SecondaryAttack();
 								else
 									PrimaryAttack();
@@ -132,16 +123,16 @@ void CCSBot::FireWeaponAtEnemy( void )
 				if (IsUsingPistol())
 				{
 					// high-skill bots fire their pistols quickly at close range
-					const float closePistolRange = 360.0f;
+					const float closePistolRange = 999999.9f;
 					if (GetProfile()->GetSkill() > 0.75f && rangeToEnemy < closePistolRange)
 					{
 						// fire as fast as possible
-						m_fireWeaponTimestamp = 0.0f; 
+						m_fireWeaponTimestamp = 0.0f;
 					}
 					else
 					{
 						// fire somewhat quickly
-						m_fireWeaponTimestamp = RandomFloat( 0.15f, 0.4f );
+						m_fireWeaponTimestamp = RandomFloat(0.15f, 0.4f);
 					}
 				}
 				else	// not using a pistol
@@ -158,12 +149,12 @@ void CCSBot::FireWeaponAtEnemy( void )
 						if (!IsUsingSniperRifle() && rangeToEnemy > distantTargetRange)
 						{
 							// if very far away, fire slowly for better accuracy
-							m_fireWeaponTimestamp = RandomFloat( 0.3f, 0.7f );
+							m_fireWeaponTimestamp = RandomFloat(0.3f, 0.7f);
 						}
 						else
 						{
 							// fire short bursts for accuracy
-							m_fireWeaponTimestamp = RandomFloat( 0.15f, 0.25f );		// 0.15, 0.5
+							m_fireWeaponTimestamp = RandomFloat(0.15f, 0.25f);		// 0.15, 0.5
 						}
 					}
 				}

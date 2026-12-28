@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -36,10 +36,8 @@ public:
 	virtual bool Reload();
 	virtual void WeaponIdle();
 
- 	virtual float GetInaccuracy() const;
-	virtual float GetSpread() const;
-
 	virtual CSWeaponID GetWeaponID( void ) const		{ return WEAPON_XM1014; }
+
 
 private:
 
@@ -60,21 +58,17 @@ BEGIN_NETWORK_TABLE( CWeaponXM1014, DT_WeaponXM1014 )
 	#endif
 END_NETWORK_TABLE()
 
-#ifdef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponXM1014 )
-	DEFINE_PRED_FIELD( m_flPumpTime, FIELD_FLOAT, 0 ),
-	DEFINE_PRED_FIELD( m_fInSpecialReload, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 END_PREDICTION_DATA()
-#endif
 
 LINK_ENTITY_TO_CLASS( weapon_xm1014, CWeaponXM1014 );
 PRECACHE_WEAPON_REGISTER( weapon_xm1014 );
 
 
+
 CWeaponXM1014::CWeaponXM1014()
 {
 	m_flPumpTime = 0;
-	m_fInSpecialReload = 0;
 }
 
 void CWeaponXM1014::Spawn()
@@ -84,29 +78,12 @@ void CWeaponXM1014::Spawn()
 	BaseClass::Spawn();
 }
 
-float CWeaponXM1014::GetInaccuracy() const
-{
-	if ( weapon_accuracy_model.GetInt() == 1 )
-		return 0.0f;
-	else
-		return BaseClass::GetInaccuracy();
-}
-
-float CWeaponXM1014::GetSpread() const
-{
-	if ( weapon_accuracy_model.GetInt() == 1 )
-		return 0.0725f;
-
-	return GetCSWpnData().m_fSpread[Primary_Mode];
-}
 
 void CWeaponXM1014::PrimaryAttack()
 {
 	CCSPlayer *pPlayer = GetPlayerOwner();
 	if ( !pPlayer )
 		return;
-
-	float flCycleTime = GetCSWpnData().m_flCycleTime;
 
 	// don't fire underwater
 	if (pPlayer->GetWaterLevel() == 3)
@@ -141,7 +118,6 @@ void CWeaponXM1014::PrimaryAttack()
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
 	// Dispatch the FX right away with full accuracy.
-	float flCurAttack = CalculateNextAttackTime( flCycleTime );
 	FX_FireBullets( 
 		pPlayer->entindex(),
 		pPlayer->Weapon_ShootPosition(), 
@@ -149,9 +125,8 @@ void CWeaponXM1014::PrimaryAttack()
 		GetWeaponID(),
 		Primary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255, // wrap it for network traffic so it's the same between client and server
-		GetInaccuracy(),
-		GetSpread(), // flSpread
-		flCurAttack );
+		0.0725 // flSpread
+		);
 
 	if (!m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0)
 	{
@@ -162,14 +137,13 @@ void CWeaponXM1014::PrimaryAttack()
 	if (m_iClip1 != 0)
 		m_flPumpTime = gpGlobals->curtime + 0.5;
 
+	m_flNextPrimaryAttack = gpGlobals->curtime + 0.25;
+	m_flNextSecondaryAttack = gpGlobals->curtime + 0.25;
 	if (m_iClip1 != 0)
 		SetWeaponIdleTime( gpGlobals->curtime + 2.5 );
 	else
 		SetWeaponIdleTime( gpGlobals->curtime + 0.25 );
 	m_fInSpecialReload = 0;
-
-	// update accuracy
-	m_fAccuracyPenalty += GetCSWpnData().m_fInaccuracyImpulseFire[Primary_Mode];
 
 	// Update punch angles.
 	QAngle angle = pPlayer->GetPunchAngle();

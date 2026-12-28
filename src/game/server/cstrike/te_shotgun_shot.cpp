@@ -37,7 +37,6 @@ public:
 	CNetworkVar( int, m_iWeaponID );
 	CNetworkVar( int, m_iMode );
 	CNetworkVar( int, m_iSeed );
-	CNetworkVar( float, m_fInaccuracy );
 	CNetworkVar( float, m_fSpread );
 };
 
@@ -73,33 +72,31 @@ END_SEND_TABLE()
 static CTEFireBullets g_TEFireBullets( "Shotgun Shot" );
 
 
-void TE_FireBullets( 
+void TE_FireBullets(
 	int	iPlayerIndex,
-	const Vector &vOrigin,
-	const QAngle &vAngles,
+	const Vector& vOrigin,
+	const QAngle& vAngles,
 	int	iWeaponID,
 	int	iMode,
 	int iSeed,
-	float fInaccuracy,
-	float fSpread
-	)
+	float flSpread)
 {
-	CPASFilter filter( vOrigin );
+	CPASFilter filter(vOrigin);
 	filter.UsePredictionRules();
 
-	g_TEFireBullets.m_iPlayer = iPlayerIndex-1;
+	g_TEFireBullets.m_iPlayer = iPlayerIndex - 1;
 	g_TEFireBullets.m_vecOrigin = vOrigin;
 	g_TEFireBullets.m_vecAngles = vAngles;
 	g_TEFireBullets.m_iSeed = iSeed;
-	g_TEFireBullets.m_fInaccuracy = fInaccuracy;
-	g_TEFireBullets.m_fSpread = fSpread;
+	g_TEFireBullets.m_fSpread = flSpread;
 	g_TEFireBullets.m_iMode = iMode;
 	g_TEFireBullets.m_iWeaponID = iWeaponID;
 
-	Assert( iSeed < (1 << NUM_BULLET_SEED_BITS) );
-	
-	g_TEFireBullets.Create( filter, 0 );
+	Assert(iSeed < (1 << NUM_BULLET_SEED_BITS));
+
+	g_TEFireBullets.Create(filter, 0);
 }
+
 
 
 
@@ -119,7 +116,6 @@ public:
 public:
 	CNetworkVar( int, m_iPlayer );
 	CNetworkVector( m_vecOrigin );
-	CNetworkVar( PlantBombOption_t, m_option );
 };
 
 //-----------------------------------------------------------------------------
@@ -148,12 +144,11 @@ END_SEND_TABLE()
 static CTEPlantBomb g_TEPlantBomb( "Bomb Plant" );
 
 
-void TE_PlantBomb( int iPlayerIndex, const Vector &vOrigin, PlantBombOption_t option )
+void TE_PlantBomb( int iPlayerIndex, const Vector &vOrigin )
 {
 	CPASFilter filter( vOrigin );
 	filter.UsePredictionRules();
 
 	g_TEPlantBomb.m_iPlayer = iPlayerIndex-1;
-	g_TEPlantBomb.m_option = option;
 	g_TEPlantBomb.Create( filter, 0 );
 }

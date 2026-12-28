@@ -1,4 +1,4 @@
-//========= Copyright Â© 1996-2005, Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -58,7 +58,6 @@ public:
 	virtual const char		*GetWorldModel( void ) const;
 	virtual int				GetWorldModelIndex( void );
 
-	virtual float GetInaccuracy() const;
 private:
 	
 	CWeaponUSP( const CWeaponUSP & );
@@ -86,9 +85,7 @@ END_NETWORK_TABLE()
 
 #ifdef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponUSP )
-	DEFINE_PRED_FIELD( m_bSilencerOn, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD_TOL( m_flDoneSwitchingSilencer, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, TD_MSECTOLERANCE ),
-	DEFINE_PRED_FIELD( m_flLastFire, FIELD_FLOAT, 0 ),
+	DEFINE_PRED_FIELD( m_bSilencerOn, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE )
 END_PREDICTION_DATA()
 #endif
 
@@ -215,44 +212,6 @@ void CWeaponUSP::SecondaryAttack()
 }
 
 
-float CWeaponUSP::GetInaccuracy() const
-{
-	if (weapon_accuracy_model.GetInt() == 1)
-	{
-		CCSPlayer* pPlayer = GetPlayerOwner();
-		if (!pPlayer)
-			return 0.0f;
-
-		if (m_bSilencerOn)
-		{
-			if (!FBitSet(pPlayer->GetFlags(), FL_ONGROUND))
-				return 1.3f * (1 - m_flAccuracy);
-			else if (pPlayer->GetAbsVelocity().Length2D() > 5)
-				return 0.25f * (1 - m_flAccuracy);
-			else if (FBitSet(pPlayer->GetFlags(), FL_DUCKING))
-				return 0.125f * (1 - m_flAccuracy);
-			else
-				return 0.15f * (1 - m_flAccuracy);
-		}
-		else
-		{
-			if (!FBitSet(pPlayer->GetFlags(), FL_ONGROUND))
-				return 1.2f * (1 - m_flAccuracy);
-			else if (pPlayer->GetAbsVelocity().Length2D() > 5)
-				return 0.225f * (1 - m_flAccuracy);
-			else if (FBitSet(pPlayer->GetFlags(), FL_DUCKING))
-				return 0.08f * (1 - m_flAccuracy);
-			else
-				return 0.1f * (1 - m_flAccuracy);
-		}
-	}
-	else
-		return BaseClass::GetInaccuracy();
-}
-
-
-
-
 void CWeaponUSP::PrimaryAttack()
 {
 	CCSPlayer *pPlayer = GetPlayerOwner();
@@ -340,7 +299,6 @@ void CWeaponUSP::USPFire( float flSpread )
 		GetWeaponID(),
 		m_bSilencerOn?Secondary_Mode:Primary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255,
-		0.0f,
 		flSpread );
 
 	if (!m_iClip1 && pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) <= 0)

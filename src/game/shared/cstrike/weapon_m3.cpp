@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -35,10 +35,8 @@ public:
 	virtual bool Reload();
 	virtual void WeaponIdle();
 
- 	virtual float GetInaccuracy() const;
-	virtual float GetSpread() const;
-
 	virtual CSWeaponID GetWeaponID( void ) const		{ return WEAPON_M3; }
+
 
 private:
 
@@ -52,19 +50,17 @@ private:
 IMPLEMENT_NETWORKCLASS_ALIASED( WeaponM3, DT_WeaponM3 )
 
 BEGIN_NETWORK_TABLE( CWeaponM3, DT_WeaponM3 )
-#ifdef CLIENT_DLL
-	RecvPropInt( RECVINFO( m_fInSpecialReload ) )
-#else
-	SendPropInt( SENDINFO( m_fInSpecialReload ), 2, SPROP_UNSIGNED )
-#endif
+
+	#ifdef CLIENT_DLL
+		RecvPropInt( RECVINFO( m_fInSpecialReload ) )
+	#else
+		SendPropInt( SENDINFO( m_fInSpecialReload ), 2, SPROP_UNSIGNED )
+	#endif
+
 END_NETWORK_TABLE()
 
-#ifdef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponM3 )
-	DEFINE_PRED_FIELD( m_flPumpTime, FIELD_FLOAT, 0 ),
-	DEFINE_PRED_FIELD( m_fInSpecialReload, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 END_PREDICTION_DATA()
-#endif
 
 LINK_ENTITY_TO_CLASS( weapon_m3, CWeaponM3 );
 PRECACHE_WEAPON_REGISTER( weapon_m3 );
@@ -74,25 +70,6 @@ PRECACHE_WEAPON_REGISTER( weapon_m3 );
 CWeaponM3::CWeaponM3()
 {
 	m_flPumpTime = 0;
-	m_fInSpecialReload = 0;
-}
-
-float CWeaponM3::GetInaccuracy() const
-{
-	if ( weapon_accuracy_model.GetInt() == 1 )
-	{
-		return 0.0f;
-	}
-	else
-		return BaseClass::GetInaccuracy();
-}
-
-float CWeaponM3::GetSpread() const
-{
-	if ( weapon_accuracy_model.GetInt() == 1 )
-		return 0.0675f;
-
-	return GetCSWpnData().m_fSpread[Primary_Mode];
 }
 
 void CWeaponM3::PrimaryAttack()
@@ -100,8 +77,6 @@ void CWeaponM3::PrimaryAttack()
 	CCSPlayer *pPlayer = GetPlayerOwner();
 	if ( !pPlayer )
 		return;
-
-	float flCycleTime = GetCSWpnData().m_flCycleTime;
 
 	// don't fire underwater
 	if (pPlayer->GetWaterLevel() == 3)
@@ -133,7 +108,6 @@ void CWeaponM3::PrimaryAttack()
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
 	// Dispatch the FX right away with full accuracy.
-	float flCurAttack = CalculateNextAttackTime( flCycleTime );
 	FX_FireBullets( 
 		pPlayer->entindex(),
 		pPlayer->Weapon_ShootPosition(), 
@@ -141,9 +115,7 @@ void CWeaponM3::PrimaryAttack()
 		GetWeaponID(),
 		Primary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255, // wrap it for network traffic so it's the same between client and server
-		GetInaccuracy(),
-		GetSpread(),
-		flCurAttack );
+		0.0675 );
 
 	if (!m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0)
 	{
@@ -154,14 +126,13 @@ void CWeaponM3::PrimaryAttack()
 	if (m_iClip1 != 0)
 		m_flPumpTime = gpGlobals->curtime + 0.5;
 
+	m_flNextPrimaryAttack = gpGlobals->curtime + 0.875;
+	m_flNextSecondaryAttack = gpGlobals->curtime + 0.875;
 	if (m_iClip1 != 0)
 		SetWeaponIdleTime( gpGlobals->curtime + 2.5 );
 	else
 		SetWeaponIdleTime( gpGlobals->curtime + 0.875 );
 	m_fInSpecialReload = 0;
-
-	// update accuracy
-	m_fAccuracyPenalty += GetCSWpnData().m_fInaccuracyImpulseFire[Primary_Mode];
 
 	// Update punch angles.
 	QAngle angle = pPlayer->GetPunchAngle();

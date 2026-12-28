@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -20,11 +20,8 @@ IMPLEMENT_NETWORKCLASS_ALIASED( WeaponCSBaseGun, DT_WeaponCSBaseGun )
 BEGIN_NETWORK_TABLE( CWeaponCSBaseGun, DT_WeaponCSBaseGun )
 END_NETWORK_TABLE()
 
-#ifdef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponCSBaseGun )
-	DEFINE_PRED_FIELD( m_zoomFullyActiveTime, FIELD_FLOAT, 0 ),
 END_PREDICTION_DATA()
-#endif
 
 LINK_ENTITY_TO_CLASS( weapon_csbase_gun, CWeaponCSBaseGun );
 
@@ -32,6 +29,7 @@ LINK_ENTITY_TO_CLASS( weapon_csbase_gun, CWeaponCSBaseGun );
 
 CWeaponCSBaseGun::CWeaponCSBaseGun()
 {
+
 }
 
 void CWeaponCSBaseGun::Spawn()
@@ -69,6 +67,7 @@ void CWeaponCSBaseGun::ItemPostFrame()
 	// And Scout.
 	if ( (m_flNextPrimaryAttack <= gpGlobals->curtime) && (pPlayer->m_bResumeZoom == TRUE) )
 	{
+#ifndef CLIENT_DLL
 		pPlayer->SetFOV( pPlayer, pPlayer->m_iLastZoom, 0.05f );
 		m_zoomFullyActiveTime = gpGlobals->curtime + 0.05f;// Make sure we think that we are zooming on the server so we don't get instant acc bonus
 
@@ -77,6 +76,7 @@ void CWeaponCSBaseGun::ItemPostFrame()
 			// return the fade level in zoom.
 			pPlayer->m_bResumeZoom = false;
 		}
+#endif
 	}
 
 	BaseClass::ItemPostFrame();
@@ -89,59 +89,44 @@ void CWeaponCSBaseGun::PrimaryAttack()
 	Assert( false );
 }
 
-bool CWeaponCSBaseGun::CSBaseGunFire( float flCycleTime, CSWeaponMode weaponMode, float flSpread )
+bool CWeaponCSBaseGun::CSBaseGunFire( float flSpread, float flCycleTime, bool bPrimaryMode )
 {
 	CCSPlayer *pPlayer = GetPlayerOwner();
 	if ( !pPlayer )
 		return false;
 
-	// must be taken before the m_flAccuracy update below (see the declaration)
-	if ( flSpread < 0.0f )
-		flSpread = GetInaccuracy();
-
 	const CCSWeaponInfo &pCSInfo = GetCSWpnData();
 
 	m_bDelayFire = true;
-
-	if ( m_iClip1 > 0 )
-	{
-		pPlayer->m_iShotsFired++;
+	pPlayer->m_iShotsFired++;
 	
-		// These modifications feed back into flSpread eventually.
-		if ( pCSInfo.m_flAccuracyDivisor != -1 )
-		{
-			int iShotsFired = pPlayer->m_iShotsFired;
-
-			if ( pCSInfo.m_bAccuracyQuadratic )
-				iShotsFired = iShotsFired * iShotsFired;
-			else
-				iShotsFired = iShotsFired * iShotsFired * iShotsFired;
-
-			m_flAccuracy = ( iShotsFired / pCSInfo.m_flAccuracyDivisor ) + pCSInfo.m_flAccuracyOffset;
-			
-			if ( m_flAccuracy > pCSInfo.m_flMaxInaccuracy )
-				m_flAccuracy = pCSInfo.m_flMaxInaccuracy;
-		}
-	}
-	else
+	// These modifications feed back into flSpread eventually.
+	if ( pCSInfo.m_flAccuracyDivisor != -1 )
 	{
-		m_flAccuracy = 0;
+		int iShotsFired = pPlayer->m_iShotsFired;
 
-		if ( m_bFireOnEmpty )
+		if ( pCSInfo.m_bAccuracyQuadratic )
+			iShotsFired = iShotsFired * iShotsFired;
+		else
+			iShotsFired = iShotsFired * iShotsFired * iShotsFired;
+
+		m_flAccuracy = ( iShotsFired / pCSInfo.m_flAccuracyDivisor) + pCSInfo.m_flAccuracyOffset;
+		
+		if (m_flAccuracy > pCSInfo.m_flMaxInaccuracy)
+			m_flAccuracy = pCSInfo.m_flMaxInaccuracy;
+	}
+
+	// Out of ammo?
+	if ( m_iClip1 <= 0 )
+	{
+		if (m_bFireOnEmpty)
 		{
 			PlayEmptySound();
-
-			// NOTE[pmf]: we don't want to actually play the dry fire animations, as most seem to depict the weapon actually firing.
-			// SendWeaponAnim( ACT_VM_DRYFIRE );
-
-			m_bFireOnEmpty = false;
-			m_flNextPrimaryAttack = gpGlobals->curtime + 0.1f;
+			m_flNextPrimaryAttack = gpGlobals->curtime + 0.2;
 		}
 
 		return false;
 	}
-
-	float flCurAttack = CalculateNextAttackTime( flCycleTime );
 
 	SendWeaponAnim( ACT_VM_PRIMARYATTACK );
 
@@ -155,19 +140,21 @@ bool CWeaponCSBaseGun::CSBaseGunFire( float flCycleTime, CSWeaponMode weaponMode
 		pPlayer->Weapon_ShootPosition(),
 		pPlayer->EyeAngles() + 2.0f * pPlayer->GetPunchAngle(),
 		GetWeaponID(),
-		weaponMode,
+		bPrimaryMode?Primary_Mode:Secondary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255,
-		flSpread,
-		GetSpread(), 
-		flCurAttack );
+		flSpread );
 
 	DoFireEffects();
 
-	SetWeaponIdleTime( gpGlobals->curtime + GetCSWpnData().m_flTimeToIdleAfterFire );
+	m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + flCycleTime;
 
-	// update accuracy
-	m_fAccuracyPenalty += GetCSWpnData().m_fInaccuracyImpulseFire[weaponMode];
+	if (!m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0)
+	{
+		// HEV suit - indicate out of ammo condition
+		pPlayer->SetSuitUpdate("!HEV_AMO0", false, 0);
+	}
 
+	SetWeaponIdleTime( gpGlobals->curtime + pCSInfo.m_flTimeToIdleAfterFire );
 	return true;
 }
 
@@ -196,10 +183,12 @@ bool CWeaponCSBaseGun::Reload()
 
 	pPlayer->SetAnimation( PLAYER_RELOAD );
 
+#ifndef CLIENT_DLL
 	if ((iResult) && (pPlayer->GetFOV() != pPlayer->GetDefaultFOV()))
 	{
 		pPlayer->SetFOV( pPlayer, pPlayer->GetDefaultFOV() );
 	}
+#endif
 
 	m_flAccuracy = 0.2;
 	pPlayer->m_iShotsFired = 0;

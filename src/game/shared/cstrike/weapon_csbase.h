@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -10,6 +10,7 @@
 #pragma once
 #endif
 
+
 #include "cs_playeranimstate.h"
 #include "cs_weapon_parse.h"
 
@@ -18,12 +19,12 @@
 	#define CWeaponCSBase C_WeaponCSBase
 #endif
 
-extern CSWeaponID AliasToWeaponID( const char *alias );
+extern int  ClassnameToWeaponID( const char *classname );
+extern int	AliasToWeaponID( const char *alias );
 extern const char *WeaponIDToAlias( int id );
 extern const char *GetTranslatedWeaponAlias( const char *alias);
-extern const char * GetWeaponAliasFromTranslated(const char *translatedAlias);
-extern bool	IsPrimaryWeapon( CSWeaponID id );
-extern bool IsSecondaryWeapon( CSWeaponID  id );
+extern bool	IsPrimaryWeapon( int id );
+extern bool IsSecondaryWeapon( int id );
 extern int GetShellForAmmoType( const char *ammoname );
 
 #define SHIELD_VIEW_MODEL "models/weapons/v_shield.mdl"
@@ -54,12 +55,11 @@ class CCSPlayer;
 // MIKETODO: this should use indexing instead of searching and strcmp()'ing all the time.
 bool IsAmmoType( int iAmmoType, const char *pAmmoName );
 
-enum CSWeaponMode
+typedef enum
 {
 	Primary_Mode = 0,
 	Secondary_Mode,
-	WeaponMode_MAX
-};
+} CSWeaponMode;
 
 #if defined( CLIENT_DLL )
 
@@ -95,25 +95,12 @@ public:
 
 		virtual void	BulletWasFired( const Vector &vecStart, const Vector &vecEnd );
 		virtual bool	ShouldRemoveOnRoundRestart();
-
-        //=============================================================================
-        // HPE_BEGIN:
-        // [dwenger] Handle round restart processing for the weapon.
-        //=============================================================================
-
-        virtual void    OnRoundRestart();
-
-        //=============================================================================
-        // HPE_END
-        //=============================================================================
-
-        virtual bool	DefaultReload( int iClipSize1, int iClipSize2, int iActivity );
+		virtual bool	DefaultReload( int iClipSize1, int iClipSize2, int iActivity );
 
 		void SendReloadEvents();
 
 		void Materialize();
 		void AttemptToMaterialize();
-		virtual void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
 		virtual bool IsRemoveable();
 		
@@ -128,7 +115,8 @@ public:
 	// Pistols reset m_iShotsFired to 0 when the attack button is released.
 	bool			IsPistol() const;
 
-	virtual bool IsFullAuto() const;
+	// Is this an awp?
+	virtual bool	IsAwp() const;
 
 	CCSPlayer* GetPlayerOwner() const;
 
@@ -150,10 +138,6 @@ public:
 	virtual bool IsSilenced( void ) const				{ return false; }
 
 	virtual void SetWeaponModelIndex( const char *pName );
-	virtual void OnPickedUp( CBaseCombatCharacter *pNewOwner );
-
-	virtual void OnJump( float fImpulse );
-	virtual void OnLand( float fVelocity );
 
 public:
 	#if defined( CLIENT_DLL )
@@ -201,58 +185,16 @@ public:
 	virtual void	Drop( const Vector &vecVelocity );
 	bool PlayEmptySound();
 	virtual void	ItemPostFrame();
-	virtual void	ItemBusyFrame();
+
 	virtual const char		*GetViewModel( int viewmodelindex = 0 ) const;
 
 
 	bool	m_bDelayFire;			// This variable is used to delay the time between subsequent button pressing.
 	float	m_flAccuracy;
-
-	//=============================================================================
-	// HPE_BEGIN:
-	// [pfreese] new accuracy model
-	//=============================================================================
-
-	virtual float GetInaccuracy() const;
-	virtual float GetSpread() const;
-
-	virtual void UpdateAccuracyPenalty();
-
-	CNetworkVar( float, m_fAccuracyPenalty );
-
-	//=============================================================================
-	// HPE_END
-	//=============================================================================
 	
 	void SetExtraAmmoCount( int count ) { m_iExtraPrimaryAmmo = count; }
 	int GetExtraAmmoCount( void ) { return m_iExtraPrimaryAmmo; }
-
-	//=============================================================================
-	// HPE_BEGIN:	
-	//=============================================================================
-
-    // [tj] Accessors for the previous owner of the gun
-	void SetPreviousOwner(CCSPlayer* player) { m_prevOwner = player; }
-	CCSPlayer* GetPreviousOwner() { return m_prevOwner; }
-
-    // [tj] Accessors for the donor system
-    void SetDonor(CCSPlayer* player) { m_donor = player; }
-    CCSPlayer* GetDonor() { return m_donor; }
-    void SetDonated(bool donated) { m_donated = true;}
-    bool GetDonated() { return m_donated; }
-
-    //[dwenger] Accessors for the prior owner list
-    void AddToPriorOwnerList(CCSPlayer* pPlayer);
-    bool IsAPriorOwner(CCSPlayer* pPlayer);
-
-	//=============================================================================
-	// HPE_END
-	//=============================================================================
-
-protected:
-
-	float	CalculateNextAttackTime( float flCycleTime );
-
+	void OnPickedUp( CBaseCombatCharacter *pNewOwner );
 private:
 
 	float	m_flDecreaseShotsFired;
@@ -265,23 +207,7 @@ private:
 	CCSPlayer *m_prevOwner;
 
 	int m_iDefaultExtraAmmo;
-
-    //=============================================================================
-    // HPE_BEGIN:
-    //=============================================================================
-
-    // [dwenger] track all prior owners of this weapon
-    CUtlVector< CCSPlayer* >    m_PriorOwners;
-
-    // [tj] To keep track of people who drop weapons for teammates during the buy round
-    CHandle<CCSPlayer> m_donor;
-    bool m_donated;
-
-    //=============================================================================
-    // HPE_END
-    //=============================================================================
 };
 
-extern ConVar weapon_accuracy_model;
 
 #endif // WEAPON_CSBASE_H

@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: Laser Rifle & Shield combo
 //
@@ -12,12 +12,11 @@
 #include "ammodef.h"
 #include "cs_gamerules.h"
 
-#define ALLOW_WEAPON_SPREAD_DISPLAY	0
 
 #if defined( CLIENT_DLL )
 
 	#include "vgui/ISurface.h"
-	#include "vgui_controls/Controls.h"
+	#include "vgui_controls/controls.h"
 	#include "c_cs_player.h"
 	#include "hud_crosshair.h"
 	#include "c_te_effect_dispatch.h"
@@ -36,24 +35,58 @@
 
 #endif
 
-// NOTE: default is now 1(legacy) and it cant be changed to 2(new)
-ConVar weapon_accuracy_model( "weapon_accuracy_model", "1", FCVAR_REPLICATED, 
-	"Weapon accuracy model (1=legacy, 2=new)", true, 1, true, 1);
-
 
 // ----------------------------------------------------------------------------- //
 // Global functions.
 // ----------------------------------------------------------------------------- //
 
-
+//--------------------------------------------------------------------------------------------------------
+static const char * s_WeaponAliasInfo[] = 
+{
+	"none",		// WEAPON_NONE
+	"p228",		// WEAPON_P228
+	"glock",	// WEAPON_GLOCK				// old glock
+	"scout",	// WEAPON_SCOUT
+	"hegren",	// WEAPON_HEGRENADE
+	"xm1014",	// WEAPON_XM1014			// auto shotgun
+	"c4",		// WEAPON_C4
+	"mac10",	// WEAPON_MAC10				// T only
+	"aug",		// WEAPON_AUG
+	"smokegrenade",	// WEAPON_SMOKEGRENADE
+	"elite",	// WEAPON_ELITE
+	"fiveseven",// WEAPON_FIVESEVEN
+	"ump45",	// WEAPON_UMP45
+	"sg550",	// WEAPON_SG550				// auto-sniper
+	"galil",	// WEAPON_GALIL
+	"famas",	// WEAPON_FAMAS				// CT cheap m4a1
+	"usp",		// WEAPON_USP
+	"awp",		// WEAPON_AWP
+	"mp5navy",	// WEAPON_MP5N 
+	"m249",		// WEAPON_M249				// big machinegun
+	"m3",		// WEAPON_M3 				// cheap shotgun
+	"m4a1",		// WEAPON_M4A1
+	"tmp",		// WEAPON_TMP
+	"g3sg1",	// WEAPON_G3SG1				// T auto-sniper
+	"flash",	// WEAPON_FLASHBANG
+	"deagle",	// WEAPON_DEAGLE
+	"sg552",	// WEAPON_SG552				// T aug equivalent
+	"ak47",		// WEAPON_AK47
+	"knife",	// WEAPON_KNIFE
+	"p90",		// WEAPON_P90
+	"shield",	// WEAPON_SHIELDGUN 
+	"kevlar",
+	"assaultsuit",
+	"nightvision",
+	NULL,		// WEAPON_NONE
+};
 
 struct WeaponAliasTranslationInfoStruct
 {
-	const char* alias;
-	const char* translatedAlias;
+	char *m_alias;
+	char *m_translatedAlias;
 };
 
-static const WeaponAliasTranslationInfoStruct s_WeaponAliasTranslationInfo[] =
+static const WeaponAliasTranslationInfoStruct s_WeaponAliasTranslationInfo[] = 
 {
 	{ "cv47", "ak47" },
 	{ "defender", "galil" },
@@ -77,66 +110,10 @@ static const WeaponAliasTranslationInfoStruct s_WeaponAliasTranslationInfo[] =
 	{ "c90", "p90" },
 	{ "vest", "kevlar" },
 	{ "vesthelm", "assaultsuit" },
-	{ "smokegrenade", "sgren" },
-	{ "smokegrenade", "sgren" },
 	{ "nvgs", "nightvision" },
 
 	{ "", "" } // this needs to be last
 };
-
-
-struct WeaponAliasInfo
-{
-	CSWeaponID id;
-	const char* alias;
-};
-
-WeaponAliasInfo s_weaponAliasInfo[] =
-{
-	{ WEAPON_P228,				"p228" },
-	{ WEAPON_GLOCK,				"glock" },
-	{ WEAPON_SCOUT,				"scout" },
-	{ WEAPON_XM1014,			"xm1014" },
-	{ WEAPON_MAC10,				"mac10" },
-	{ WEAPON_AUG,				"aug" },
-	{ WEAPON_ELITE,				"elite" },
-	{ WEAPON_FIVESEVEN,			"fiveseven" },
-	{ WEAPON_UMP45,				"ump45" },
-	{ WEAPON_SG550,				"sg550" },
-	{ WEAPON_GALIL,				"galil" },
-	{ WEAPON_FAMAS,				"famas" },
-	{ WEAPON_USP,				"usp" },
-	{ WEAPON_AWP,				"awp" },
-	{ WEAPON_MP5NAVY,			"mp5navy" },
-	{ WEAPON_M249,				"m249" },
-	{ WEAPON_M3,				"m3" },
-	{ WEAPON_M4A1,				"m4a1" },
-	{ WEAPON_TMP,				"tmp" },
-	{ WEAPON_G3SG1,				"g3sg1" },
-	{ WEAPON_DEAGLE,			"deagle" },
-	{ WEAPON_SG552,				"sg552" },
-	{ WEAPON_AK47,				"ak47" },
-	{ WEAPON_P90,				"p90" },
-
-	{ WEAPON_KNIFE,				"knife" },
-	{ WEAPON_C4,				"c4" },
-	{ WEAPON_FLASHBANG,			"flashbang" },
-	{ WEAPON_SMOKEGRENADE,		"smokegrenade" },
-	{ WEAPON_SMOKEGRENADE,		"sgren" },
-	{ WEAPON_HEGRENADE,			"hegrenade" },
-	{ WEAPON_HEGRENADE,			"hegren" },
-
-	// not sure any of these are needed
-	{ WEAPON_SHIELDGUN,			"shield" },
-	{ WEAPON_SHIELDGUN,			"shieldgun" },
-	{ WEAPON_KEVLAR,			"kevlar" },
-	{ WEAPON_ASSAULTSUIT,		"assaultsuit" },
-	{ WEAPON_NVG,				"nightvision" },
-	{ WEAPON_NVG,				"nvg" },
-
-	{ WEAPON_NONE,				"none" },
-};
-
 
 bool IsAmmoType( int iAmmoType, const char *pAmmoName )
 {
@@ -147,53 +124,50 @@ bool IsAmmoType( int iAmmoType, const char *pAmmoName )
 //
 // Given an alias, return the translated alias.
 //
-const char * GetTranslatedWeaponAlias( const char *szAlias )
-{
-	for ( int i = 0; i < ARRAYSIZE(s_WeaponAliasTranslationInfo); ++i )
-	{
-		if ( Q_stricmp(s_WeaponAliasTranslationInfo[i].alias, szAlias) == 0 )
-		{
-			return s_WeaponAliasTranslationInfo[i].translatedAlias;
-		}
-	}
-
-	return szAlias;
-}
-
-//--------------------------------------------------------------------------------------------------------
-//
-// Given a translated alias, return the alias.
-//
-const char * GetWeaponAliasFromTranslated(const char *translatedAlias)
+const char * GetTranslatedWeaponAlias(const char *alias)
 {
 	int i = 0;
 	const WeaponAliasTranslationInfoStruct *info = &(s_WeaponAliasTranslationInfo[i]);
 
-	while (info->alias[0] != 0)
+	while (info->m_alias[0] != 0)
 	{
-		if (Q_stricmp(translatedAlias, info->translatedAlias) == 0)
+		if (Q_stricmp(alias, info->m_alias) == 0)
 		{
-			return info->alias;
+			return info->m_translatedAlias;
 		}
 		info = &(s_WeaponAliasTranslationInfo[++i]);
 	}
 
-	return translatedAlias;
+	return alias;
 }
 
 //--------------------------------------------------------------------------------------------------------
 //
 // Given an alias, return the associated weapon ID
 //
-CSWeaponID AliasToWeaponID( const char *szAlias )
+int AliasToWeaponID( const char *alias )
 {
-	if ( szAlias )
+	if (alias)
 	{
-		for ( int i=0; i < ARRAYSIZE(s_weaponAliasInfo); ++i)
-		{
-			if ( Q_stricmp( s_weaponAliasInfo[i].alias, szAlias) == 0 )
-				return s_weaponAliasInfo[i].id;
-		}
+		for( int i=0; s_WeaponAliasInfo[i] != NULL; ++i )
+			if (!Q_stricmp( s_WeaponAliasInfo[i], alias ))
+				return i;
+	}
+
+	return WEAPON_NONE;
+}
+
+//--------------------------------------------------------------------------------------------------------
+//
+// Given a classname, return the associated weapon ID
+//
+int ClassnameToWeaponID( const char *classname )
+{
+	if ( classname )
+	{
+		for( int i=0; s_WeaponAliasInfo[i] != NULL; ++i )
+			if ( Q_stristr( classname, s_WeaponAliasInfo[i] ) )
+				return i;
 	}
 
 	return WEAPON_NONE;
@@ -205,25 +179,40 @@ CSWeaponID AliasToWeaponID( const char *szAlias )
 //
 const char *WeaponIDToAlias( int id )
 {
-	for ( int i=0; i < ARRAYSIZE(s_weaponAliasInfo); ++i)
-	{
-		if ( s_weaponAliasInfo[i].id == id )
-			return s_weaponAliasInfo[i].alias;
-	}
+	if ( (id >= WEAPON_MAX) || (id < 0) )
+		return NULL;
 
-	return NULL;
+	return s_WeaponAliasInfo[id];
 }
 
 //--------------------------------------------------------------------------------------------------------
 //
 // Return true if given weapon ID is a primary weapon
 //
-bool IsPrimaryWeapon( CSWeaponID id )
+bool IsPrimaryWeapon( int id )
 {
-	const CCSWeaponInfo* pWeaponInfo = GetWeaponInfo( id );
-	if ( pWeaponInfo )
+	switch( id )
 	{
-		return pWeaponInfo->iSlot == WEAPON_SLOT_RIFLE;
+		case WEAPON_SCOUT:
+		case WEAPON_XM1014:
+		case WEAPON_MAC10:
+		case WEAPON_AUG:
+		case WEAPON_UMP45:
+		case WEAPON_SG550:
+		case WEAPON_GALIL:
+		case WEAPON_FAMAS:
+		case WEAPON_AWP:
+		case WEAPON_MP5NAVY:
+		case WEAPON_M249:
+		case WEAPON_M3:
+		case WEAPON_M4A1:
+		case WEAPON_TMP:
+		case WEAPON_G3SG1:
+		case WEAPON_SG552:
+		case WEAPON_AK47:
+		case WEAPON_P90:
+		case WEAPON_SHIELDGUN:
+			return true;
 	}
 
 	return false;
@@ -233,11 +222,18 @@ bool IsPrimaryWeapon( CSWeaponID id )
 //
 // Return true if given weapon ID is a secondary weapon
 //
-bool IsSecondaryWeapon( CSWeaponID id )
+bool IsSecondaryWeapon( int id )
 {
-	const CCSWeaponInfo* pWeaponInfo = GetWeaponInfo( id );
-	if ( pWeaponInfo )
-		return pWeaponInfo->iSlot == WEAPON_SLOT_PISTOL;
+	switch( id )
+	{
+		case WEAPON_USP:
+		case WEAPON_GLOCK:
+		case WEAPON_DEAGLE:
+		case WEAPON_ELITE:
+		case WEAPON_P228:
+		case WEAPON_FIVESEVEN:
+			return true;
+	}
 
 	return false;
 }
@@ -273,27 +269,23 @@ int GetShellForAmmoType( const char *ammoname )
 IMPLEMENT_NETWORKCLASS_ALIASED( WeaponCSBase, DT_WeaponCSBase )
 
 BEGIN_NETWORK_TABLE( CWeaponCSBase, DT_WeaponCSBase )
-#if !defined( CLIENT_DLL )
-// world weapon models have no aminations
-SendPropExclude( "DT_AnimTimeMustBeFirst", "m_flAnimTime" ),
-SendPropExclude( "DT_BaseAnimating", "m_nSequence" ),
+#ifdef CLIENT_DLL
+  
+#else
+	// world weapon models have no aminations
+  	SendPropExclude( "DT_AnimTimeMustBeFirst", "m_flAnimTime" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nSequence" ),
 //	SendPropExclude( "DT_LocalActiveWeaponData", "m_flTimeWeaponIdle" ),
 #endif
+
+
 END_NETWORK_TABLE()
 
-#if defined(CLIENT_DLL)
+#if defined CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponCSBase )
 	DEFINE_PRED_FIELD( m_flTimeWeaponIdle, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_NOERRORCHECK ),
-	DEFINE_PRED_FIELD( m_flNextPrimaryAttack, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_NOERRORCHECK ),
-	DEFINE_PRED_FIELD( m_flNextSecondaryAttack, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_NOERRORCHECK ),
-	DEFINE_PRED_FIELD( m_bDelayFire, FIELD_BOOLEAN, 0 ),
-	DEFINE_PRED_FIELD( m_flAccuracy, FIELD_FLOAT, 0 ),
-	DEFINE_PRED_FIELD( m_flDecreaseShotsFired, FIELD_FLOAT, 0 ),
-	// CNetworkVar storage, but not present in DT_WeaponCSBase.
-	DEFINE_PRED_FIELD( m_fAccuracyPenalty, FIELD_FLOAT, 0 ),
 END_PREDICTION_DATA()
 #endif
-
 
 LINK_ENTITY_TO_CLASS( weapon_cs_base, CWeaponCSBase );
 
@@ -303,15 +295,15 @@ LINK_ENTITY_TO_CLASS( weapon_cs_base, CWeaponCSBase );
 	BEGIN_DATADESC( CWeaponCSBase )
 
 		//DEFINE_FUNCTION( DefaultTouch ),
-		DEFINE_THINKFUNC( FallThink )
+		DEFINE_FUNCTION( FallThink )
 
 	END_DATADESC()
 
 #endif
 
-#if defined( CLIENT_DLL )
+#ifdef CLIENT_DLL
 	ConVar cl_crosshaircolor( "cl_crosshaircolor", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Set crosshair color: 0=green, 1=red, 2=blue, 3=yellow, 4=cyan, 5=custom" );
-	ConVar cl_dynamiccrosshair( "cl_dynamiccrosshair", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enables dynamic crosshair; 0=off, 1=normal behavior (based on actual weapon accuracy), 2=legacy simulated dynamic behavior, 3=legacy simulated static behavior" );
+	ConVar cl_dynamiccrosshair( "cl_dynamiccrosshair", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enables dynamic crosshair; 0=off, 1=legacy simulated dynamic behavior, 2=legacy simulated static behavior" );
 	ConVar cl_crosshairspreadscale( "cl_crosshairspreadscale", "0.3", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
 	ConVar cl_scalecrosshair( "cl_scalecrosshair", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enable crosshair scaling (deprecated)" );
 	ConVar cl_crosshairscale( "cl_crosshairscale", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Crosshair scaling factor (deprecated)" );
@@ -324,30 +316,25 @@ LINK_ENTITY_TO_CLASS( weapon_cs_base, CWeaponCSBase );
 	ConVar cl_crosshaircolor_g( "cl_crosshaircolor_g", "250", FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 	ConVar cl_crosshaircolor_b( "cl_crosshaircolor_b", "50", FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 
-#if ALLOW_WEAPON_SPREAD_DISPLAY
-	ConVar weapon_debug_spread_show( "weapon_debug_spread_show", "0", FCVAR_CLIENTDLL | FCVAR_DEVELOPMENTONLY, "Enables display of weapon accuracy; 1: show accuracy box, 2: show box with recoil offset" );
-	ConVar weapon_debug_spread_gap( "weapon_debug_spread_gap", "0.67", FCVAR_CLIENTDLL | FCVAR_DEVELOPMENTONLY );
-#endif
-
+	void DrawCrosshairRect(int x0, int y0, int x1, int y1, bool bAdditive)
+	{
+		if (bAdditive)
+		{
+			vgui::surface()->DrawTexturedRect(x0, y0, x1, y1);
+		}
+		else
+		{
+			// Alpha-blended crosshair
+			vgui::surface()->DrawFilledRect(x0, y0, x1, y1);
+		}
+	}
+	
 	// [paquin] make sure crosshair scales independent of frame rate
 	// unless legacy cvar is set
-	ConVar cl_legacy_crosshair_recoil( "cl_legacy_crosshair_recoil", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enable legacy framerate dependent crosshair recoil");
+	ConVar cl_legacy_crosshair_recoil("cl_legacy_crosshair_recoil", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enable legacy framerate dependent crosshair recoil");
 
 	// use old scaling behavior
-	ConVar cl_legacy_crosshair_scale( "cl_legacy_crosshair_scale", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enable legacy crosshair scaling");
-
-void DrawCrosshairRect( int x0, int y0, int x1, int y1, bool bAdditive )
-{
-	if ( bAdditive )
-	{
-		vgui::surface()->DrawTexturedRect( x0, y0, x1, y1 );
-	}
-	else
-	{
-		// Alpha-blended crosshair
-		vgui::surface()->DrawFilledRect( x0, y0, x1, y1 );
-	}
-}
+	ConVar cl_legacy_crosshair_scale("cl_legacy_crosshair_scale", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Enable legacy crosshair scaling");
 
 #endif
 
@@ -356,9 +343,8 @@ void DrawCrosshairRect( int x0, int y0, int x1, int y1, bool bAdditive )
 	#include "cs_bot.h"
 #endif
 
-
 // ----------------------------------------------------------------------------- //
-// CWeaponCSBase implementation.
+// CWeaponCSBase implementation. 
 // ----------------------------------------------------------------------------- //
 CWeaponCSBase::CWeaponCSBase()
 {
@@ -370,11 +356,11 @@ CWeaponCSBase::CWeaponCSBase()
 
 #ifdef CLIENT_DLL
 	m_iCrosshairTextureID = 0;
+
+	m_bInReloadAnimation = false;
 #else
 	m_iDefaultExtraAmmo = 0;
 #endif
-
-	m_fAccuracyPenalty = 0.0f;
 }
 
 
@@ -401,7 +387,7 @@ bool CWeaponCSBase::KeyValue( const char *szKeyName, const char *szValue )
 
 
 bool CWeaponCSBase::IsPredicted() const
-{
+{ 
 	return true;
 }
 
@@ -412,9 +398,9 @@ bool CWeaponCSBase::IsPistol() const
 }
 
 
-bool CWeaponCSBase::IsFullAuto() const
+bool CWeaponCSBase::IsAwp() const
 {
-	return GetCSWpnData().m_bFullAuto;
+	return false;
 }
 
 
@@ -424,7 +410,7 @@ bool CWeaponCSBase::PlayEmptySound()
 	//	C4
 	//	Flashbang
 	//	HE Grenade
-	//	Smoke grenade
+	//	Smoke grenade				
 
 	CPASAttenuationFilter filter( this );
 	filter.UsePredictionRules();
@@ -446,30 +432,6 @@ CCSPlayer* CWeaponCSBase::GetPlayerOwner() const
 	return dynamic_cast< CCSPlayer* >( GetOwner() );
 }
 
-//=============================================================================
-// HPE_BEGIN:
-//=============================================================================
-
-//[dwenger] Accessors for the prior owner list
-void CWeaponCSBase::AddToPriorOwnerList(CCSPlayer* pPlayer)
-{
-    if ( !IsAPriorOwner( pPlayer ) )
-    {
-        // Add player to prior owner list
-        m_PriorOwners.AddToTail( pPlayer );
-    }
-}
-
-bool CWeaponCSBase::IsAPriorOwner(CCSPlayer* pPlayer)
-{
-    return (m_PriorOwners.Find( pPlayer ) != -1);
-}
-
-//=============================================================================
-// HPE_END
-//=============================================================================
-
-
 void CWeaponCSBase::SecondaryAttack( void )
 {
 #ifndef CLIENT_DLL
@@ -486,8 +448,10 @@ void CWeaponCSBase::SecondaryAttack( void )
 
 		if ( pPlayer->IsShieldDrawn() )
 			 SendWeaponAnim( ACT_SHIELD_UP );
-		else
+		else 
 			 SendWeaponAnim( ACT_SHIELD_DOWN );
+
+		pPlayer->ResetMaxSpeed();
 
 		m_flNextSecondaryAttack = gpGlobals->curtime + 0.4;
 		m_flNextPrimaryAttack = gpGlobals->curtime + 0.4;
@@ -503,19 +467,19 @@ bool CWeaponCSBase::SendWeaponAnim( int iActivity )
 	if ( pPlayer && pPlayer->HasShield() )
 	{
 		CBaseViewModel *vm = pPlayer->GetViewModel( 1 );
-
+	
 		if ( vm == NULL )
 			return false;
-
+	
 		vm->SetWeaponModel( SHIELD_VIEW_MODEL, this );
 
 		int	idealSequence = vm->SelectWeightedSequence( (Activity)iActivity );
-
+		
 		if ( idealSequence >= 0 )
 		{
 			vm->SendViewModelMatchingSequence( idealSequence );
 		}
-	}
+	} 
 #endif
 
 	return BaseClass::SendWeaponAnim( iActivity );
@@ -591,13 +555,6 @@ void CWeaponCSBase::ItemPostFrame()
 				}
 			}
 #endif
-			// don't repeat fire if this is not a full auto weapon 
-			if (pPlayer->m_iShotsFired > 0 && 
-				(GetCSWpnData().m_WeaponType == WEAPONTYPE_KNIFE
-				|| GetCSWpnData().m_WeaponType == WEAPONTYPE_PISTOL
-				|| GetCSWpnData().m_WeaponType == WEAPONTYPE_GRENADE))
-				return;
-
 			PrimaryAttack();
 		}
 		//---
@@ -656,7 +613,11 @@ void CWeaponCSBase::ItemPostFrame()
 			}
 		}
 
-		if ( (!IsUseable() && m_flNextPrimaryAttack < gpGlobals->curtime) )
+		if ( (!IsUseable() && m_flNextPrimaryAttack < gpGlobals->curtime)
+#ifdef CLIENT_DLL
+		|| ( m_bInReloadAnimation )
+#endif
+		)
 		{
 			// Intentionally blank -- used to switch weapons here
 		}
@@ -676,43 +637,6 @@ void CWeaponCSBase::ItemPostFrame()
 }
 
 
-void CWeaponCSBase::ItemBusyFrame()
-{
-	UpdateAccuracyPenalty();
-
-	BaseClass::ItemBusyFrame();
-}
-
-
-float CWeaponCSBase::GetInaccuracy() const
-{
-	CCSPlayer *pPlayer = GetPlayerOwner();
-	if ( !pPlayer )
-		return 0.0f;
-
-	const CCSWeaponInfo& weaponInfo = GetCSWpnData();
-
-	float fMaxSpeed = GetMaxSpeed();
-	if ( fMaxSpeed == 0.0f )
-		fMaxSpeed = GetCSWpnData().m_flMaxSpeed;
-
-	return m_fAccuracyPenalty + 
-		RemapValClamped(pPlayer->GetAbsVelocity().Length2D(), 
-		fMaxSpeed * CS_PLAYER_SPEED_DUCK_MODIFIER, 
-		fMaxSpeed * 0.95f,							// max out at 95% of run speed to avoid jitter near max speed
-		0.0f, weaponInfo.m_fInaccuracyMove[Primary_Mode]);
-}
-
-
-float CWeaponCSBase::GetSpread() const
-{
-	if ( weapon_accuracy_model.GetInt() == 1 )
-		return 0.0f;
-
-	return GetCSWpnData().m_fSpread[Primary_Mode];
-}
-
-
 float CWeaponCSBase::GetMaxSpeed() const
 {
 	// The weapon should have set this in its constructor.
@@ -720,6 +644,7 @@ float CWeaponCSBase::GetMaxSpeed() const
 	Assert( flRet > 1 );
 	return flRet;
 }
+
 
 const CCSWeaponInfo &CWeaponCSBase::GetCSWpnData() const
 {
@@ -738,22 +663,23 @@ const CCSWeaponInfo &CWeaponCSBase::GetCSWpnData() const
 
 
 //-----------------------------------------------------------------------------
-// Purpose:
+// Purpose: 
 //-----------------------------------------------------------------------------
 const char *CWeaponCSBase::GetViewModel( int /*viewmodelindex = 0 -- this is ignored in the base class here*/ ) const
 {
 	CCSPlayer *pOwner = GetPlayerOwner();
 
 	if ( pOwner == NULL )
+	{
 		 return BaseClass::GetViewModel();
-
+	}
+	
 	if ( pOwner->HasShield() && GetCSWpnData().m_bCanUseWithShield )
 		 return GetCSWpnData().m_szShieldViewModel;
 	else
 		 return GetWpnData().szViewModel;
 
 	return BaseClass::GetViewModel();
-
 }
 
 void CWeaponCSBase::Precache( void )
@@ -819,7 +745,7 @@ void CWeaponCSBase::UpdateShieldState( void )
 	//Make the hitbox set switches here!!!
 	if ( pOwner->HasShield() == false )
 	{
-
+		
 		pOwner->SetShieldDrawnState( false );
 		//pOwner->SetHitBoxSet( 0 );
 		return;
@@ -855,27 +781,16 @@ bool CWeaponCSBase::CanDeploy( void )
 	return BaseClass::CanDeploy();
 }
 
-float CWeaponCSBase::CalculateNextAttackTime( float fCycleTime )
-{
-	float fCurAttack = m_flNextPrimaryAttack;
-	float fDeltaAttack = gpGlobals->curtime - fCurAttack;
-	if ( fDeltaAttack < 0 || fDeltaAttack > gpGlobals->interval_per_tick )
-	{
-		fCurAttack = gpGlobals->curtime;
-	}
-	m_flNextSecondaryAttack = m_flNextPrimaryAttack = fCurAttack + fCycleTime;
-
-	return fCurAttack;
-}
-
 bool CWeaponCSBase::Holster( CBaseCombatWeapon *pSwitchingTo )
 {
 	CCSPlayer *pPlayer = GetPlayerOwner();
 	if ( !pPlayer )
 		return false;
 
+#ifndef CLIENT_DLL
 	if ( pPlayer )
 		pPlayer->SetFOV( pPlayer, 0 ); // reset the default FOV.
+#endif
 
 	if ( pPlayer )
 		pPlayer->SetShieldDrawnState( false );
@@ -885,19 +800,13 @@ bool CWeaponCSBase::Holster( CBaseCombatWeapon *pSwitchingTo )
 
 bool CWeaponCSBase::Deploy()
 {
-	CCSPlayer *pPlayer = GetPlayerOwner();
-
 #ifdef CLIENT_DLL
 	m_iAlpha =  80;
-	if ( pPlayer )
-	{
-		pPlayer->m_iLastZoom = 0;
-		pPlayer->SetFOV( pPlayer, 0 );
-	}
 #else
-
+	
 	m_flDecreaseShotsFired = gpGlobals->curtime;
 
+	CCSPlayer *pPlayer = GetPlayerOwner();
 
 	if ( pPlayer )
 	{
@@ -907,8 +816,6 @@ bool CWeaponCSBase::Deploy()
 		pPlayer->SetFOV( pPlayer, 0 );
 	}
 #endif
-
-	m_fAccuracyPenalty = 0.0f;
 
 	return BaseClass::Deploy();
 }
@@ -951,7 +858,7 @@ void CWeaponCSBase::Drop(const Vector &vecVelocity)
 	FallInit();
 	SetGroundEntity( NULL );
 
-	m_bInReload = false; // stop reloading
+	m_bInReload = false; // stop reloading 
 
 	SetThink( NULL );
 	m_nextPrevOwnerTouchTime = gpGlobals->curtime + 0.8f;
@@ -989,292 +896,286 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 	BaseClass::DefaultTouch(pOther);
 }
 
-#if defined( CLIENT_DLL )
+#ifdef CLIENT_DLL
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Draw the weapon's crosshair
-	//-----------------------------------------------------------------------------
-	void CWeaponCSBase::DrawCrosshair()
+//-----------------------------------------------------------------------------
+// Purpose: Draw the weapon's crosshair
+//-----------------------------------------------------------------------------
+void CWeaponCSBase::DrawCrosshair()
+{
+	if (!crosshair.GetInt())
+		return;
+
+	CHudCrosshair* pCrosshair = GET_HUDELEMENT(CHudCrosshair);
+
+	if (!pCrosshair)
+		return;
+
+	// clear crosshair
+	pCrosshair->SetCrosshair(0, Color(255, 255, 255, 255));
+
+	CCSPlayer* pPlayer = (CCSPlayer*)C_BasePlayer::GetLocalPlayer();
+
+	if (!pPlayer)
+		return;
+
+	// localplayer must be owner if not in Spec mode
+	Assert((pPlayer == GetPlayerOwner()) || (pPlayer->GetObserverMode() == OBS_MODE_IN_EYE));
+
+	// Draw the targeting zone around the pCrosshair
+	if (pPlayer->IsInVGuiInputMode())
+		return;
+
+	int	r, g, b;
+	switch (cl_crosshaircolor.GetInt())
 	{
-		if ( !crosshair.GetInt() )
-			return;
+	case 0:	r = 50;		g = 250;	b = 50;		break;
+	case 1:	r = 250;	g = 50;		b = 50;		break;
+	case 2:	r = 50;		g = 50;		b = 250;	break;
+	case 3:	r = 250;	g = 250;	b = 50;		break;
+	case 4:	r = 50;		g = 250;	b = 250;	break;
+	case 5:
+		r = cl_crosshaircolor_r.GetInt();
+		g = cl_crosshaircolor_g.GetInt();
+		b = cl_crosshaircolor_b.GetInt();
+		break;
+	default:	r = 50;		g = 250;	b = 50;		break;
+	}
 
-		CHudCrosshair *pCrosshair = GET_HUDELEMENT( CHudCrosshair );
+	// if user is using nightvision, make the crosshair red.
+	if (pPlayer->m_bNightVisionOn)
+	{
+		r = 250;
+		g = 50;
+		b = 50;
+	}
 
-		if ( !pCrosshair )
-			return;
+	int alpha = clamp(cl_crosshairalpha.GetInt(), 0, 255);
+	vgui::surface()->DrawSetColor(r, g, b, alpha);
 
-		// clear crosshair
-		pCrosshair->SetCrosshair( 0, Color( 255, 255, 255, 255 ) );
-
-		CCSPlayer* pPlayer = (CCSPlayer*)C_BasePlayer::GetLocalPlayer();
-
-		if ( !pPlayer )
-			return;
-
-		// localplayer must be owner if not in Spec mode
-		Assert( (pPlayer == GetPlayerOwner()) || ( pPlayer->GetObserverMode()==OBS_MODE_IN_EYE) );
-
-		// Draw the targeting zone around the pCrosshair
-		if ( pPlayer->IsInVGuiInputMode() )
-			return;
-
-		int	r, g, b;
-		switch ( cl_crosshaircolor.GetInt() )
+	if (!m_iCrosshairTextureID)
+	{
+		CHudTexture* pTexture = gHUD.GetIcon("whiteAdditive");
+		if (pTexture)
 		{
-		case 0 :	r = 50;		g = 250;	b = 50;		break;
-		case 1 :	r = 250;	g = 50;		b = 50;		break;
-		case 2 :	r = 50;		g = 50;		b = 250;	break;
-		case 3 :	r = 250;	g = 250;	b = 50;		break;
-		case 4 :	r = 50;		g = 250;	b = 250;	break;
-		case 5 :
-			r = cl_crosshaircolor_r.GetInt();
-			g = cl_crosshaircolor_g.GetInt();
-			b = cl_crosshaircolor_b.GetInt();
-			break;
-		default :	r = 50;		g = 250;	b = 50;		break;
+			m_iCrosshairTextureID = pTexture->textureId;
 		}
+	}
 
-		// if user is using nightvision, make the crosshair red.
-		if (pPlayer->m_bNightVisionOn)
-		{
-			r = 250;
-			g = 50;
-			b = 50;
-		}
+	bool bAdditive = !cl_crosshairusealpha.GetBool() && !pPlayer->m_bNightVisionOn;
+	if (bAdditive)
+	{
+		vgui::surface()->DrawSetColor(r, g, b, 200);
+		vgui::surface()->DrawSetTexture(m_iCrosshairTextureID);
+	}
 
-		int alpha = clamp( cl_crosshairalpha.GetInt(), 0, 255 );
-		vgui::surface()->DrawSetColor( r, g, b, alpha );
+	if (pPlayer->HasShield() && pPlayer->IsShieldDrawn() == true)
+		return;
 
-		if ( !m_iCrosshairTextureID )
-		{
-			CHudTexture *pTexture = gHUD.GetIcon( "whiteAdditive" );
-			if ( pTexture )
-			{
-				m_iCrosshairTextureID = pTexture->textureId;
-			}
-		}
+	// no crosshair for sniper rifles
+	bool bCrosshairVisible = crosshair.GetBool() && GetCSWpnData().m_WeaponType != WEAPONTYPE_SNIPER_RIFLE;
 
-		bool bAdditive = !cl_crosshairusealpha.GetBool() && !pPlayer->m_bNightVisionOn;
-		if ( bAdditive )
-		{
-			vgui::surface()->DrawSetColor( r, g, b, 200 );
-			vgui::surface()->DrawSetTexture( m_iCrosshairTextureID );
-		}
-
-		if ( pPlayer->HasShield() && pPlayer->IsShieldDrawn() == true )
-			 return;
-
-		// no crosshair for sniper rifles
-		bool bCrosshairVisible = crosshair.GetBool() && GetCSWpnData().m_WeaponType != WEAPONTYPE_SNIPER_RIFLE;
-
-		if ( !bCrosshairVisible 
+	if (!bCrosshairVisible
 #if ALLOW_WEAPON_SPREAD_DISPLAY
-			&& !weapon_debug_spread_show.GetBool()
+		&& !weapon_debug_spread_show.GetBool()
 #endif
-			)
-			 return;
+		)
+		return;
 
-		float fHalfFov = DEG2RAD(pPlayer->GetFOV()) * 0.5f;
+	float fHalfFov = DEG2RAD(pPlayer->GetFOV()) * 0.5f;
 
-		int iCrosshairDistance;
-		int iBarSize = RoundFloatToInt(YRES(cl_crosshairsize.GetFloat()));
-		int iBarThickness = MAX( 1, RoundFloatToInt(YRES(cl_crosshairthickness.GetFloat())));
+	int iCrosshairDistance;
+	int iBarSize = RoundFloatToInt(YRES(cl_crosshairsize.GetFloat()));
+	int iBarThickness = MAX(1, RoundFloatToInt(YRES(cl_crosshairthickness.GetFloat())));
 
-		switch ( cl_dynamiccrosshair.GetInt() )
+	switch (cl_dynamiccrosshair.GetInt())
+	{
+	case 0:
+	default:
+	{
+		// static crosshair
+		float fSpread = (GetCSWpnData().m_fSpread[Primary_Mode] + GetCSWpnData().m_fInaccuracyStand[Primary_Mode]) * 320.0f / tanf(fHalfFov);
+		iCrosshairDistance = MAX(0, RoundFloatToInt(YRES(fSpread * cl_crosshairspreadscale.GetFloat())));
+	}
+	break;
+
+	case 1:
+	case 2:
+	{
+		float fCrosshairDistanceGoal = GetCSWpnData().m_iCrosshairMinDistance; // The minimum distance the crosshair can achieve...
+
+		// legacy dynamic crosshair
+		if (cl_dynamiccrosshair.GetInt() == 2)
 		{
-		case 0:
-		default:
+			if (!(pPlayer->GetFlags() & FL_ONGROUND))
+				fCrosshairDistanceGoal *= 2.0f;
+			else if (pPlayer->GetFlags() & FL_DUCKING)
+				fCrosshairDistanceGoal *= 0.5f;
+			else if (pPlayer->GetAbsVelocity().Length() > 100)
+				fCrosshairDistanceGoal *= 1.5f;
+		}
+
+		// [jpaquin] changed to only bump up the crosshair size if the player is still shooting or is spectating someone else
+		int iDeltaDistance = GetCSWpnData().m_iCrosshairDeltaDistance; // Amount by which the crosshair expands when shooting (per frame)
+		if (pPlayer->m_iShotsFired > m_iAmmoLastCheck && (pPlayer->m_nButtons & (IN_ATTACK | IN_ATTACK2)))
+			fCrosshairDistanceGoal += iDeltaDistance;
+
+		m_iAmmoLastCheck = pPlayer->m_iShotsFired;
+
+		if (m_flCrosshairDistance > fCrosshairDistanceGoal)
+		{
+			// [jpaquin] if we're not in legacy crosshair mode, use an exponential decay function so
+			// that the crosshair shrinks at the same rate regardless of the frame rate
+			if (!cl_legacy_crosshair_recoil.GetBool())
 			{
-				// static crosshair
-				float fSpread = (GetCSWpnData().m_fSpread[Primary_Mode] + GetCSWpnData().m_fInaccuracyStand[Primary_Mode]) * 320.0f / tanf(fHalfFov);
-				iCrosshairDistance = MAX( 0, RoundFloatToInt( YRES( fSpread * cl_crosshairspreadscale.GetFloat() ) ) );
+				// .44888 on the next line makes the decay very close to what old method produces at 100fps.
+				m_flCrosshairDistance = Lerp(expf(-gpGlobals->frametime / 0.44888f), fCrosshairDistanceGoal, m_flCrosshairDistance);
 			}
-			break;
-
-		case 1:
+			else
 			{
-				float fSpread = (GetInaccuracy() + GetSpread()) * 320.0f / tanf(fHalfFov);
-				iCrosshairDistance = MAX( 0, RoundFloatToInt( YRES( fSpread * cl_crosshairspreadscale.GetFloat() ) ) );
+				m_flCrosshairDistance -= 0.1f + m_flCrosshairDistance * 0.013;
 			}
-			break;
+		}
 
-		case 2:
-		case 3:
+		// clamp max crosshair expansion
+		m_flCrosshairDistance = clamp(m_flCrosshairDistance, fCrosshairDistanceGoal, 25.0f);
+
+		if (cl_legacy_crosshair_scale.GetBool())
+		{
+			//scale bar size to the resolution
+			int crosshairScale = cl_crosshairscale.GetInt();
+			if (crosshairScale < 1)
 			{
-				float fCrosshairDistanceGoal = GetCSWpnData().m_iCrosshairMinDistance; // The minimum distance the crosshair can achieve...
-
-				// legacy dynamic crosshair
-				if ( cl_dynamiccrosshair.GetInt() == 2 )
+				if (ScreenHeight() <= 600)
 				{
-					if ( !( pPlayer->GetFlags() & FL_ONGROUND ) )
-						fCrosshairDistanceGoal *= 2.0f;
-					else if ( pPlayer->GetFlags() & FL_DUCKING )
-						fCrosshairDistanceGoal *= 0.5f;
-					else if ( pPlayer->GetAbsVelocity().Length() > 100 )
-						fCrosshairDistanceGoal *= 1.5f;
+					crosshairScale = 600;
 				}
-
-				// [jpaquin] changed to only bump up the crosshair size if the player is still shooting or is spectating someone else
-				int iDeltaDistance = GetCSWpnData().m_iCrosshairDeltaDistance; // Amount by which the crosshair expands when shooting (per frame)
-				if ( pPlayer->m_iShotsFired > m_iAmmoLastCheck && (pPlayer->m_nButtons & (IN_ATTACK|IN_ATTACK2)) )
-					fCrosshairDistanceGoal += iDeltaDistance;
-
-				m_iAmmoLastCheck = pPlayer->m_iShotsFired;
-
-				if ( m_flCrosshairDistance > fCrosshairDistanceGoal )
+				else if (ScreenHeight() <= 768)
 				{
-					// [jpaquin] if we're not in legacy crosshair mode, use an exponential decay function so
-					// that the crosshair shrinks at the same rate regardless of the frame rate
-					if ( !cl_legacy_crosshair_recoil.GetBool() )
-					{
-						// .44888 on the next line makes the decay very close to what old method produces at 100fps.
-						m_flCrosshairDistance = Lerp(expf(-gpGlobals->frametime / 0.44888f), fCrosshairDistanceGoal, m_flCrosshairDistance);
-					}
-					else
-					{
-						m_flCrosshairDistance -= 0.1f + m_flCrosshairDistance * 0.013;
-					}
-				}
-
-				// clamp max crosshair expansion
-				m_flCrosshairDistance = clamp(m_flCrosshairDistance, fCrosshairDistanceGoal, 25.0f);
-
-				if ( cl_legacy_crosshair_scale.GetBool() )
-				{
-					//scale bar size to the resolution
-					int crosshairScale = cl_crosshairscale.GetInt();
-					if ( crosshairScale < 1 )
-					{
-						if ( ScreenHeight() <= 600 )
-						{
-							crosshairScale = 600;
-						}
-						else if ( ScreenHeight() <= 768 )
-						{
-							crosshairScale = 768;
-						}
-						else
-						{
-							crosshairScale = 1200;
-						}
-					}
-
-					float scale;
-					if( cl_scalecrosshair.GetBool() == false )
-					{
-						scale = 1.0f;
-					}
-					else
-					{
-						scale = (float)ScreenHeight() / (float)crosshairScale;
-					}
-
-					// calculate the inner distance of the crosshair in current screen units
-					iCrosshairDistance = (int)ceil( m_flCrosshairDistance * scale );
-
-					iBarSize = XRES(5); //  + (iCrosshairDistance - fCrosshairDistanceGoal) / 2;
-					iBarSize = MAX( 1, (int)( (float)iBarSize * scale ) );
-					iBarThickness = MAX( 1, (int)floor( scale + 0.5f ) );
+					crosshairScale = 768;
 				}
 				else
 				{
-					iCrosshairDistance = RoundFloatToInt(m_flCrosshairDistance * ScreenHeight() / 1200.0f);
+					crosshairScale = 1200;
 				}
 			}
-			break;
+
+			float scale;
+			if (cl_scalecrosshair.GetBool() == false)
+			{
+				scale = 1.0f;
+			}
+			else
+			{
+				scale = (float)ScreenHeight() / (float)crosshairScale;
+			}
+
+			// calculate the inner distance of the crosshair in current screen units
+			iCrosshairDistance = (int)ceil(m_flCrosshairDistance * scale);
+
+			iBarSize = XRES(5); //  + (iCrosshairDistance - fCrosshairDistanceGoal) / 2;
+			iBarSize = MAX(1, (int)((float)iBarSize * scale));
+			iBarThickness = MAX(1, (int)floor(scale + 0.5f));
 		}
-
-		int iCenterX = ScreenWidth() / 2;
-		int iCenterY = ScreenHeight() / 2;
-
-		if ( bCrosshairVisible )
+		else
 		{
-			// draw horizontal crosshair lines
-			int iInnerLeft	= iCenterX - iCrosshairDistance - iBarThickness / 2;
-			int iInnerRight	= iInnerLeft + 2 * iCrosshairDistance + iBarThickness;
-			int iOuterLeft	= iInnerLeft - iBarSize;
-			int iOuterRight	= iInnerRight + iBarSize;
-			int y0 = iCenterY - iBarThickness / 2;
-			int y1 = y0 + iBarThickness;
-			DrawCrosshairRect( iOuterLeft, y0, iInnerLeft, y1, bAdditive );
-			DrawCrosshairRect( iInnerRight, y0, iOuterRight, y1, bAdditive );
+			iCrosshairDistance = RoundFloatToInt(m_flCrosshairDistance * ScreenHeight() / 1200.0f);
+		}
+	}
+	break;
+	}
 
-			// draw vertical crosshair lines
-			int iInnerTop		= iCenterY - iCrosshairDistance - iBarThickness / 2;
-			int iInnerBottom	= iInnerTop + 2 * iCrosshairDistance + iBarThickness;
-			int iOuterTop		= iInnerTop - iBarSize;
-			int iOuterBottom	= iInnerBottom + iBarSize;
+	int iCenterX = ScreenWidth() / 2;
+	int iCenterY = ScreenHeight() / 2;
+
+	if (bCrosshairVisible)
+	{
+		// draw horizontal crosshair lines
+		int iInnerLeft = iCenterX - iCrosshairDistance - iBarThickness / 2;
+		int iInnerRight = iInnerLeft + 2 * iCrosshairDistance + iBarThickness;
+		int iOuterLeft = iInnerLeft - iBarSize;
+		int iOuterRight = iInnerRight + iBarSize;
+		int y0 = iCenterY - iBarThickness / 2;
+		int y1 = y0 + iBarThickness;
+		DrawCrosshairRect(iOuterLeft, y0, iInnerLeft, y1, bAdditive);
+		DrawCrosshairRect(iInnerRight, y0, iOuterRight, y1, bAdditive);
+
+		// draw vertical crosshair lines
+		int iInnerTop = iCenterY - iCrosshairDistance - iBarThickness / 2;
+		int iInnerBottom = iInnerTop + 2 * iCrosshairDistance + iBarThickness;
+		int iOuterTop = iInnerTop - iBarSize;
+		int iOuterBottom = iInnerBottom + iBarSize;
+		int x0 = iCenterX - iBarThickness / 2;
+		int x1 = x0 + iBarThickness;
+		DrawCrosshairRect(x0, iOuterTop, x1, iInnerTop, bAdditive);
+		DrawCrosshairRect(x0, iInnerBottom, x1, iOuterBottom, bAdditive);
+
+		// draw dot
+		if (cl_crosshairdot.GetBool())
+		{
 			int x0 = iCenterX - iBarThickness / 2;
 			int x1 = x0 + iBarThickness;
-			DrawCrosshairRect( x0, iOuterTop, x1, iInnerTop, bAdditive );
-			DrawCrosshairRect( x0, iInnerBottom, x1, iOuterBottom, bAdditive );
-
-			// draw dot
-			if ( cl_crosshairdot.GetBool() )
-			{
-				int x0 = iCenterX - iBarThickness / 2;
-				int x1 = x0 + iBarThickness;
-				int y0 = iCenterY - iBarThickness / 2;
-				int y1 = y0 + iBarThickness;
-				DrawCrosshairRect( x0, y0, x1, y1, bAdditive );
-			}
+			int y0 = iCenterY - iBarThickness / 2;
+			int y1 = y0 + iBarThickness;
+			DrawCrosshairRect(x0, y0, x1, y1, bAdditive);
 		}
+	}
 
 #if ALLOW_WEAPON_SPREAD_DISPLAY
-		// show accuracy brackets
-		if ( weapon_debug_spread_show.GetInt() == 1 || weapon_debug_spread_show.GetInt() == 2 )
+	// show accuracy brackets
+	if (weapon_debug_spread_show.GetInt() == 1 || weapon_debug_spread_show.GetInt() == 2)
+	{
+		if (weapon_debug_spread_show.GetInt() == 2)
 		{
-			if ( weapon_debug_spread_show.GetInt() == 2 )
-			{
-				const QAngle& punchAngles = pPlayer->GetPunchAngle();
-				Vector vecDirShooting;
-				AngleVectors( punchAngles, &vecDirShooting );
+			const QAngle& punchAngles = pPlayer->GetPunchAngle();
+			Vector vecDirShooting;
+			AngleVectors(punchAngles, &vecDirShooting);
 
-				float iOffsetX = RoundFloatToInt(YRES(vecDirShooting.y * 320.0f / tanf(fHalfFov)));
-				float iOffsetY = RoundFloatToInt(YRES(vecDirShooting.z * 320.0f / tanf(fHalfFov)));
+			float iOffsetX = RoundFloatToInt(YRES(vecDirShooting.y * 320.0f / tanf(fHalfFov)));
+			float iOffsetY = RoundFloatToInt(YRES(vecDirShooting.z * 320.0f / tanf(fHalfFov)));
 
-				iCenterX -= iOffsetX;
-				iCenterY -= iOffsetY;
-			}
-
-			// colors
-			r = 250;
-			g = 250;
-			b = 50;
-			vgui::surface()->DrawSetColor( r, g, b, alpha );
-
-			int iBarThickness = MAX( 1, RoundFloatToInt(YRES(cl_crosshairthickness.GetFloat())));
-
-			float fSpreadDistance = (GetInaccuracy() + GetSpread()) * 320.0f / tanf(fHalfFov);
-			int iSpreadDistance = RoundFloatToInt(YRES(fSpreadDistance));
-
-			// draw vertical spread lines
-			int iInnerLeft	= iCenterX - iSpreadDistance;
-			int iInnerRight	= iCenterX + iSpreadDistance;
-			int iOuterLeft	= iInnerLeft - iBarThickness;
-			int iOuterRight	= iInnerRight + iBarThickness;
-			int iInnerTop		= iCenterY - iSpreadDistance;
-			int iInnerBottom	= iCenterY + iSpreadDistance;
-			int iOuterTop		= iInnerTop - iBarThickness;
-			int iOuterBottom	= iInnerBottom + iBarThickness;
-
-			int iGap = RoundFloatToInt(weapon_debug_spread_gap.GetFloat() * iSpreadDistance);
-
-			// draw horizontal lines
-			DrawCrosshairRect( iOuterLeft, iOuterTop, iCenterX - iGap, iInnerTop, bAdditive );
-			DrawCrosshairRect( iCenterX + iGap, iOuterTop, iOuterRight, iInnerTop, bAdditive );
-			DrawCrosshairRect( iOuterLeft, iInnerBottom, iCenterX - iGap, iOuterBottom, bAdditive );
-			DrawCrosshairRect( iCenterX + iGap, iInnerBottom, iOuterRight, iOuterBottom, bAdditive );
-
-			// draw vertical lines
-			DrawCrosshairRect( iOuterLeft, iOuterTop, iInnerLeft, iCenterY - iGap, bAdditive );
-			DrawCrosshairRect( iOuterLeft, iCenterY + iGap, iInnerLeft, iOuterBottom, bAdditive );
-			DrawCrosshairRect( iInnerRight, iOuterTop, iOuterRight, iCenterY - iGap, bAdditive );
-			DrawCrosshairRect( iInnerRight, iCenterY + iGap, iOuterRight, iOuterBottom, bAdditive );
+			iCenterX -= iOffsetX;
+			iCenterY -= iOffsetY;
 		}
-#endif
+
+		// colors
+		r = 250;
+		g = 250;
+		b = 50;
+		vgui::surface()->DrawSetColor(r, g, b, alpha);
+
+		int iBarThickness = MAX(1, RoundFloatToInt(YRES(cl_crosshairthickness.GetFloat())));
+
+		float fSpreadDistance = (GetInaccuracy() + GetSpread()) * 320.0f / tanf(fHalfFov);
+		int iSpreadDistance = RoundFloatToInt(YRES(fSpreadDistance));
+
+		// draw vertical spread lines
+		int iInnerLeft = iCenterX - iSpreadDistance;
+		int iInnerRight = iCenterX + iSpreadDistance;
+		int iOuterLeft = iInnerLeft - iBarThickness;
+		int iOuterRight = iInnerRight + iBarThickness;
+		int iInnerTop = iCenterY - iSpreadDistance;
+		int iInnerBottom = iCenterY + iSpreadDistance;
+		int iOuterTop = iInnerTop - iBarThickness;
+		int iOuterBottom = iInnerBottom + iBarThickness;
+
+		int iGap = RoundFloatToInt(weapon_debug_spread_gap.GetFloat() * iSpreadDistance);
+
+		// draw horizontal lines
+		DrawCrosshairRect(iOuterLeft, iOuterTop, iCenterX - iGap, iInnerTop, bAdditive);
+		DrawCrosshairRect(iCenterX + iGap, iOuterTop, iOuterRight, iInnerTop, bAdditive);
+		DrawCrosshairRect(iOuterLeft, iInnerBottom, iCenterX - iGap, iOuterBottom, bAdditive);
+		DrawCrosshairRect(iCenterX + iGap, iInnerBottom, iOuterRight, iOuterBottom, bAdditive);
+
+		// draw vertical lines
+		DrawCrosshairRect(iOuterLeft, iOuterTop, iInnerLeft, iCenterY - iGap, bAdditive);
+		DrawCrosshairRect(iOuterLeft, iCenterY + iGap, iInnerLeft, iOuterBottom, bAdditive);
+		DrawCrosshairRect(iInnerRight, iOuterTop, iOuterRight, iCenterY - iGap, bAdditive);
+		DrawCrosshairRect(iInnerRight, iCenterY + iGap, iOuterRight, iOuterBottom, bAdditive);
 	}
+#endif
+}
+
 
 	void CWeaponCSBase::OnDataChanged( DataUpdateType_t type )
 	{
@@ -1297,7 +1198,7 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 	{
 		// This is handled from the player's animstate, so it can match up to the beginning of the fire animation
 	}
-
+		
 
 	bool CWeaponCSBase::OnFireEvent( C_BaseViewModel *pViewModel, const Vector& origin, const QAngle& angles, int event, const char *options )
 	{
@@ -1306,13 +1207,13 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 			C_CSPlayer *pPlayer = ToCSPlayer( GetOwner() );
 			if( pPlayer && pPlayer->GetFOV() < pPlayer->GetDefaultFOV() && HideViewModelWhenZoomed() )
 				return true;
-
+			
 			CEffectData data;
 			data.m_fFlags = 0;
 			data.m_hEntity = pViewModel->GetRefEHandle();
 			data.m_nAttachmentIndex = 1;
 			data.m_flScale = GetCSWpnData().m_flMuzzleScale;
-
+		
 			switch( GetMuzzleFlashStyle() )
 			{
 			case CS_MUZZLEFLASH_NONE:
@@ -1323,7 +1224,7 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 					DispatchEffect( "CS_MuzzleFlash_X", data );
 				}
 				break;
-
+				
 			case CS_MUZZLEFLASH_NORM:
 			default:
 				{
@@ -1347,8 +1248,8 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 	{
 		return LookupAttachment( "muzzle_flash" );
 	}
-
-#else
+	
+#else		
 
 	//-----------------------------------------------------------------------------
 	// Purpose: Get the accuracy derived from weapon and player, and return it
@@ -1383,21 +1284,6 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 			return true;
 	}
 
-
-    //=============================================================================
-    // HPE_BEGIN:
-    // [dwenger] Handle round restart processing for the weapon.
-    //=============================================================================
-
-    void CWeaponCSBase::OnRoundRestart()
-    {
-        // Clear out the list of prior owners
-        m_PriorOwners.RemoveAll();
-    }
-
-    //=============================================================================
-    // HPE_END
-    //=============================================================================
 
 	//=========================================================
 	// Materialize - make a CWeaponCSBase visible and tangible
@@ -1437,7 +1323,7 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 	}
 
 	//=========================================================
-	// CheckRespawn - a player is taking this weapon, should
+	// CheckRespawn - a player is taking this weapon, should 
 	// it respawn?
 	//=========================================================
 	void CWeaponCSBase::CheckRespawn()
@@ -1446,7 +1332,7 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 		return;
 	}
 
-
+		
 	//=========================================================
 	// Respawn- this item is already in the world, but it is
 	// invisible and intangible. Make it visible and tangible.
@@ -1477,19 +1363,6 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 		return pNewWeapon;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
-	void CWeaponCSBase::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
-	{
-		CBasePlayer *pPlayer = ToBasePlayer( pActivator );
-		
-		if ( pPlayer )
-		{
-			m_OnPlayerUse.FireOutput( pActivator, pCaller );
-		}
-	}
-
 	bool CWeaponCSBase::Reload()
 	{
 		CCSPlayer *pPlayer = GetPlayerOwner();
@@ -1499,6 +1372,13 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 		pPlayer->m_iShotsFired = 0;
 
 		bool retval = BaseClass::Reload();
+
+#ifdef CLIENT_DLL
+		if (retval)
+		{
+			m_bInReloadAnimation = true;
+		}
+#endif
 
 		return retval;
 	}
@@ -1514,25 +1394,17 @@ void CWeaponCSBase::DefaultTouch(CBaseEntity *pOther)
 
 		// Set this here to allow players to shoot dropped weapons
 		SetCollisionGroup( COLLISION_GROUP_WEAPON );
-
+		
 		SetExtraAmmoCount( m_iDefaultExtraAmmo );	//Start with no additional ammo
 
 		m_nextPrevOwnerTouchTime = 0.0;
 		m_prevOwner = NULL;
 
-        //=============================================================================
-        // HPE_BEGIN:
-        //=============================================================================
-
-        // [tj] initialize donor of this weapon
-        m_donor = NULL;
-        m_donated = false;
-
-        //=============================================================================
-        // HPE_END
-        //=============================================================================
+#ifdef CLIENT_DLL
+		m_bInReloadAnimation = false;
+#endif
 	}
-
+	
 	bool CWeaponCSBase::DefaultReload( int iClipSize1, int iClipSize2, int iActivity )
 	{
 		if ( BaseClass::DefaultReload( iClipSize1, iClipSize2, iActivity ) )
@@ -1581,6 +1453,10 @@ bool CWeaponCSBase::DefaultPistolReload()
 
 	pPlayer->m_iShotsFired = 0;
 
+#ifdef CLIENT_DLL
+	m_bInReloadAnimation = true;
+#endif
+
 	return true;
 }
 
@@ -1592,9 +1468,9 @@ bool CWeaponCSBase::IsUseable()
 
 	if ( Clip1() <= 0 )
 	{
-		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) <= 0 && GetMaxClip1() != -1 )
+		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) <= 0 && GetMaxClip1() != -1 )			
 		{
-			// clip is empty (or nonexistant) and the player has no more ammo of this type.
+			// clip is empty (or nonexistant) and the player has no more ammo of this type. 
 			return false;
 		}
 	}
@@ -1611,9 +1487,9 @@ bool CWeaponCSBase::IsUseable()
 	static ConVar	cl_bobcycle( "cl_bobcycle","0.8", FCVAR_CHEAT );
 	static ConVar	cl_bob( "cl_bob","0.002", FCVAR_CHEAT );
 	static ConVar	cl_bobup( "cl_bobup","0.5", FCVAR_CHEAT );
-
+	
 	//-----------------------------------------------------------------------------
-	// Purpose:
+	// Purpose: 
 	// Output : float
 	//-----------------------------------------------------------------------------
 	float CWeaponCSBase::CalcViewmodelBob( void )
@@ -1622,13 +1498,13 @@ bool CWeaponCSBase::IsUseable()
 		static	float lastbobtime;
 		static  float lastspeed;
 		float	cycle;
-
+		
 		CBasePlayer *player = ToBasePlayer( GetOwner() );
 		//Assert( player );
 
 		//NOTENOTE: For now, let this cycle continue when in the air, because it snaps badly without it
 
-		if ( ( !gpGlobals->frametime ) ||
+		if ( ( !gpGlobals->frametime ) || 
 			 ( player == NULL ) ||
 			 ( cl_bobcycle.GetFloat() <= 0.0f ) ||
 			 ( cl_bobup.GetFloat() <= 0.0f ) ||
@@ -1651,10 +1527,10 @@ bool CWeaponCSBase::IsUseable()
 		//FIXME: This maximum speed value must come from the server.
 		//		 MaxSpeed() is not sufficient for dealing with sprinting - jdw
 
-
+		
 
 		float bob_offset = RemapVal( speed, 0, 320, 0.0f, 1.0f );
-
+		
 		bobtime += ( gpGlobals->curtime - lastbobtime ) * bob_offset;
 		lastbobtime = gpGlobals->curtime;
 
@@ -1670,7 +1546,7 @@ bool CWeaponCSBase::IsUseable()
 		{
 			cycle = M_PI + M_PI*(cycle-cl_bobup.GetFloat())/(1.0 - cl_bobup.GetFloat());
 		}
-
+		
 		g_verticalBob = speed*0.005f;
 		g_verticalBob = g_verticalBob*0.3 + g_verticalBob*0.7*sin(cycle);
 
@@ -1692,17 +1568,17 @@ bool CWeaponCSBase::IsUseable()
 		g_lateralBob = speed*0.005f;
 		g_lateralBob = g_lateralBob*0.3 + g_lateralBob*0.7*sin(cycle);
 		g_lateralBob = clamp( g_lateralBob, -7.0f, 4.0f );
-
+		
 		//NOTENOTE: We don't use this return value in our case (need to restructure the calculation function setup!)
 		return 0.0f;
 
 	}
 
 	//-----------------------------------------------------------------------------
-	// Purpose:
-	// Input  : &origin -
-	//			&angles -
-	//			viewmodelindex -
+	// Purpose: 
+	// Input  : &origin - 
+	//			&angles - 
+	//			viewmodelindex - 
 	//-----------------------------------------------------------------------------
 	void CWeaponCSBase::AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles )
 	{
@@ -1713,10 +1589,10 @@ bool CWeaponCSBase::IsUseable()
 
 		// Apply bob, but scaled down to 40%
 		VectorMA( origin, g_verticalBob * 0.4f, forward, origin );
-
+		
 		// Z bob a bit more
 		origin[2] += g_verticalBob * 0.1f;
-
+		
 		// bob the angles
 		angles[ ROLL ]	+= g_verticalBob * 0.5f;
 		angles[ PITCH ]	-= g_verticalBob * 0.4f;
@@ -1773,8 +1649,8 @@ bool CWeaponCSBase::PhysicsSplash( const Vector &centerPoint, const Vector &norm
 #endif // !CLIENT_DLL
 
 //-----------------------------------------------------------------------------
-// Purpose:
-// Input  : *pPicker -
+// Purpose: 
+// Input  : *pPicker - 
 //-----------------------------------------------------------------------------
 void CWeaponCSBase::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 {
@@ -1783,8 +1659,6 @@ void CWeaponCSBase::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 
 	if( pNewOwner->IsPlayer() && pNewOwner->IsAlive() )
 	{
-		m_OnPlayerPickup.FireOutput(pNewOwner, this);
-
 		// Play the pickup sound for 1st-person observers
 		CRecipientFilter filter;
 		for ( int i=0; i<gpGlobals->maxClients; ++i )
@@ -1800,8 +1674,8 @@ void CWeaponCSBase::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 			CBaseEntity::EmitSound( filter, pNewOwner->entindex(), "Player.PickupWeapon" );
 		}
 
-		// Robin: We don't want to delete weapons the player has picked up, so
-		// clear the name of the weapon. This prevents wildcards that are meant
+		// Robin: We don't want to delete weapons the player has picked up, so 
+		// clear the name of the weapon. This prevents wildcards that are meant 
 		// to find NPCs finding weapons dropped by the NPCs as well.
 		SetName( NULL_STRING );
 	}
@@ -1809,99 +1683,4 @@ void CWeaponCSBase::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 	// Someone picked me up, so make it so that I can't be removed.
 	SetRemoveable( false );
 #endif
-}
-
-
-void CWeaponCSBase::UpdateAccuracyPenalty()
-{
-	CCSPlayer *pPlayer = GetPlayerOwner();
-	if ( !pPlayer )
-		return;
-
-	const CCSWeaponInfo& weaponInfo = GetCSWpnData();
-
-	float fNewPenalty = 0.0f;
-
-	// on ladder?
-	if ( pPlayer->GetMoveType() == MOVETYPE_LADDER )
-	{
-		fNewPenalty += weaponInfo.m_fInaccuracyStand[Primary_Mode] + weaponInfo.m_fInaccuracyLadder[Primary_Mode];
-	}
-	// in the air?
-// 	else if ( !FBitSet( pPlayer->GetFlags(), FL_ONGROUND ) )
-// 	{
-// 		fNewPenalty += weaponInfo.m_fInaccuracyStand[Primary_Mode] + weaponInfo.m_fInaccuracyJump[Primary_Mode];
-// 	}
-	else if ( FBitSet( pPlayer->GetFlags(), FL_DUCKING) )
-	{
-		fNewPenalty += weaponInfo.m_fInaccuracyCrouch[Primary_Mode];
-	}
-	else
-	{
-		fNewPenalty += weaponInfo.m_fInaccuracyStand[Primary_Mode];
-	}
-
-	if ( m_bInReload )
-	{
- 		fNewPenalty += weaponInfo.m_fInaccuracyReload;
-	}
-
-	if ( fNewPenalty > m_fAccuracyPenalty )
-	{
-		m_fAccuracyPenalty = fNewPenalty;
-	}
-	else
-	{
-		float fDecayFactor;
-
-		if ( pPlayer->GetMoveType() == MOVETYPE_LADDER )
-		{
-			fDecayFactor = logf(10.0f) / weaponInfo.m_fRecoveryTimeStand;
-		}
-		else if ( !FBitSet(pPlayer->GetFlags(), FL_ONGROUND) )	// in air
-		{
-			// enforce a large recovery speed penalty (300%) for players in the air; this helps to provide
-			// comparable in-air accuracy to the old weapon model
-			fDecayFactor = logf(10.0f) / (weaponInfo.m_fRecoveryTimeCrouch * 3.0f);
-		}
-		else if ( FBitSet(pPlayer->GetFlags(), FL_DUCKING) )
-		{
-			fDecayFactor = logf(10.0f) / weaponInfo.m_fRecoveryTimeCrouch;
-		}
-		else
-		{
-			fDecayFactor = logf(10.0f) / weaponInfo.m_fRecoveryTimeStand;
-		}
-		m_fAccuracyPenalty = Lerp(expf(TICK_INTERVAL * -fDecayFactor), fNewPenalty, (float)m_fAccuracyPenalty);
-	}
-}
-
-
-const float kJumpVelocity = sqrtf(2.0f * 800.0f * 57.0f);	// see CCSGameMovement::CheckJumpButton()
-
-void CWeaponCSBase::OnJump( float fImpulse )
-{
-	m_fAccuracyPenalty += GetCSWpnData().m_fInaccuracyJump[Primary_Mode] * fImpulse / kJumpVelocity;
-}
-
-void CWeaponCSBase::OnLand( float fVelocity )
-{
-	float fPenalty = GetCSWpnData().m_fInaccuracyLand[Primary_Mode] * fVelocity / kJumpVelocity;
-	m_fAccuracyPenalty += fPenalty;
-
-/*
-	// this bit of code is only if we want to punch the player view on all landings
-
-	CCSPlayer *pPlayer = GetPlayerOwner();
-	if ( !pPlayer )
-		return;
-
-	QAngle angle = pPlayer->GetPunchAngle();
-	float fVKick = RAD2DEG(asinf(fPenalty)) * 0.4f;
-	float fHKick = SharedRandomFloat("LandPunchAngleYaw", -1.0f, +1.0f) * fVKick * 0.1f;
-
-	angle.x += fVKick;	// pitch
-	angle.y += fHKick;	// yaw
-	pPlayer->SetPunchAngle( angle );
-*/
 }

@@ -11,18 +11,17 @@
 #endif
 
 
-void TE_FireBullets( 
+void TE_FireBullets(
 	int	iPlayerIndex,
-	const Vector &vOrigin,
-	const QAngle &vAngles,
+	const Vector& vOrigin,
+	const QAngle& vAngles,
 	int	iWeaponID,
 	int	iMode,
 	int iSeed,
-	float fInaccuracy,
-	float fSpread
-	);
+	float flSpread
+);
 
-void TE_PlantBomb( int iPlayerIndex, const Vector &vOrigin, PlantBombOption_t option );
+void TE_PlantBomb( int iPlayerIndex, const Vector &vOrigin );
 
 
 #endif // TE_SHOTGUN_SHOT_H

@@ -1,4 +1,4 @@
-//========= Copyright Â© 1996-2005, Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -33,8 +33,6 @@ public:
 	virtual void PrimaryAttack();
 	virtual void SecondaryAttack();
 
-	virtual float GetInaccuracy() const;
-
 	virtual void ItemPostFrame();
 
 	void FamasFire( float flSpread, bool bFireBurst );
@@ -61,14 +59,8 @@ BEGIN_NETWORK_TABLE( CWeaponFamas, DT_WeaponFamas )
 	#endif
 END_NETWORK_TABLE()
 
-#ifdef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponFamas )
-	DEFINE_PRED_FIELD( m_bBurstMode, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_flFamasShoot, FIELD_FLOAT, 0 ),
-	DEFINE_PRED_FIELD( m_iFamasShotsFired, FIELD_INTEGER, 0 ),
-	DEFINE_PRED_FIELD( m_fBurstSpread, FIELD_FLOAT, 0 ),
 END_PREDICTION_DATA()
-#endif
 
 LINK_ENTITY_TO_CLASS( weapon_famas, CWeaponFamas );
 PRECACHE_WEAPON_REGISTER( weapon_famas );
@@ -152,7 +144,6 @@ void CWeaponFamas::FireRemaining( int &shotsFired, float &shootTime )
 		GetWeaponID(),
 		Secondary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255,
-		0.0f,
 		m_fBurstSpread );
 	
 
@@ -167,30 +158,6 @@ void CWeaponFamas::FireRemaining( int &shotsFired, float &shootTime )
 		shootTime = gpGlobals->curtime + nexttime;
 	else
 		shootTime = 0.0;
-}
-
-
-float CWeaponFamas::GetInaccuracy() const
-{
-	if (weapon_accuracy_model.GetInt() == 1)
-	{
-		float fAutoPenalty = m_bBurstMode ? 0.0f : 0.01f;
-
-		CCSPlayer* pPlayer = GetPlayerOwner();
-		if (!pPlayer)
-			return 0.0f;
-
-		if (!FBitSet(pPlayer->GetFlags(), FL_ONGROUND))	// if player is in air
-			return 0.03f + 0.3f * m_flAccuracy + fAutoPenalty;
-
-		else if (pPlayer->GetAbsVelocity().Length2D() > 140)	// if player is moving
-			return 0.03f + 0.07f * m_flAccuracy + fAutoPenalty;
-		/* new code */
-		else
-			return 0.02f * m_flAccuracy + fAutoPenalty;
-	}
-	else
-		return BaseClass::GetInaccuracy();
 }
 
 
@@ -222,7 +189,7 @@ void CWeaponFamas::FamasFire( float flSpread , bool bFireBurst )
 		flSpread += 0.01;
 	}
 
-	if ( !CSBaseGunFire( flCycleTime, Primary_Mode, flSpread ) )
+	if ( !CSBaseGunFire( flSpread, flCycleTime, true ) )
 		return;
 	
 	if ( pPlayer->GetAbsVelocity().Length2D() > 5 )

@@ -445,7 +445,7 @@ void BotProfileManager::Init( const char *filename, unsigned int *checksum )
 				{
 					if (profile->m_weaponPreferenceCount < BotProfile::MAX_WEAPON_PREFS)
 					{
-						profile->m_weaponPreference[ profile->m_weaponPreferenceCount++ ] = AliasToWeaponID( token );
+						profile->m_weaponPreference[ profile->m_weaponPreferenceCount++ ] = (CSWeaponID)AliasToWeaponID( token );
 					}
 				}
 			}

@@ -3476,7 +3476,7 @@ BuyResult_e CCSPlayer::HandleCommand_Buy_Internal( const char* wpnName )
 	// translate the new weapon names to the old ones that are actually being used.
 	wpnName = GetTranslatedWeaponAlias(wpnName);
 
-	CCSWeaponInfo *pWeaponInfo = GetWeaponInfo( AliasToWeaponID( wpnName ) );
+	CCSWeaponInfo *pWeaponInfo = GetWeaponInfo( (CSWeaponID)AliasToWeaponID( wpnName ) );
 	if ( pWeaponInfo == NULL )
 	{
 		if ( Q_stricmp( wpnName, "primammo" ) == 0 )
@@ -4526,33 +4526,11 @@ bool CCSPlayer::ClientCommand( const CCommand &args )
 
 		if( pWeapon )
 		{
-			//=============================================================================
-			// HPE_BEGIN:
-			// [dwenger] Determine value of dropped item.
-			//=============================================================================
-
-			if ( !pWeapon->IsAPriorOwner( this ) )
-			{
-				pWeapon->AddToPriorOwnerList( this );
-
-				CCS_GameStats.IncrementStat(this, CSTAT_ITEMS_DROPPED_VALUE, pWeapon->GetCSWpnData().GetWeaponPrice());
-			}
-
-			//=============================================================================
-			// HPE_END
-			//=============================================================================
-
 			CSWeaponType type = pWeapon->GetCSWpnData().m_WeaponType;
 
 			if( type != WEAPONTYPE_KNIFE && type != WEAPONTYPE_GRENADE )
 			{
-				if (CSGameRules()->GetCanDonateWeapon() && !pWeapon->GetDonated())
-				{
-					pWeapon->SetDonated(true);
-					pWeapon->SetDonor(this);
-				}
 				CSWeaponDrop( pWeapon, true, true );
-
 			}
 		}
 
@@ -5741,13 +5719,6 @@ bool CCSPlayer::BumpWeapon( CBaseCombatWeapon *pBaseWeapon )
 		pWeapon->AddSolidFlags( FSOLID_NOT_SOLID );
 		pWeapon->AddEffects( EF_NODRAW );
 
-		CCSPlayer* pDonor = pWeapon->GetDonor();
-		if ( pDonor && pDonor != this && pWeapon->GetCSWpnData().GetWeaponPrice() > m_iAccount )
-		{
-			CCS_GameStats.Event_PlayerDonatedWeapon( pDonor );
-		}
-		pWeapon->SetDonor(NULL);
-
 		Weapon_Equip( pWeapon );
 
 		int iExtraAmmo = pWeapon->GetExtraAmmoCount();
@@ -6831,10 +6802,6 @@ void CCSPlayer::DropWeapons( bool fromDeath, bool friendlyFire )
 		CSWeaponDrop( pC4, false, true );
 		if( fromDeath )
 		{
-			if( friendlyFire )
-			{
-				(static_cast<CC4*> (pC4))->SetDroppedFromDeath(true);
-			}
 			m_hDroppedEquipment[DROPPED_C4] = static_cast<CBaseEntity *>(pC4);
 		}
 	}
@@ -7497,19 +7464,6 @@ void CCSPlayer::ResetRoundBasedAchievementVariables()
 	else if(GetTeamNumber() == TEAM_TERRORIST)
 		m_NumEnemiesAtRoundStart = numCTPlayers;
 
-
-	//Clear the previous owner field for currently held weapons
-	CWeaponCSBase* pWeapon = dynamic_cast< CWeaponCSBase * >(Weapon_GetSlot( WEAPON_SLOT_RIFLE ));
-	if ( pWeapon )
-	{
-		pWeapon->SetPreviousOwner(NULL);
-	}
-	pWeapon = dynamic_cast< CWeaponCSBase * >(Weapon_GetSlot( WEAPON_SLOT_PISTOL));
-	if ( pWeapon )
-	{
-		pWeapon->SetPreviousOwner(NULL);
-	}
-
 	//Clear list of weapons used to get kills
 	m_killWeapons.RemoveAll();
 
@@ -7741,12 +7695,6 @@ void CCSPlayer::ProcessPlayerDeathAchievements( CCSPlayer *pAttacker, CCSPlayer 
 		if (pVictim->m_KillingSpreeStartTime >= 0 && pVictim->m_KillingSpreeStartTime - gpGlobals->curtime <= AchievementConsts::KillingSpreeEnder_TimeWindow)
 		{
 			pAttacker->AwardAchievement(CSKillingSpreeEnder);
-		}
-
-		//Check the "killed someone with their own weapon" achievement
-		if (pAttackerWeapon && pAttackerWeapon->GetPreviousOwner() == pVictim)
-		{
-			pAttacker->AwardAchievement(CSKillEnemyWithFormerGun);
 		}
 
 		//If this player has killed the entire team award him the achievement

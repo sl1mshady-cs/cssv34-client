@@ -1,4 +1,4 @@
-//========= Copyright Â© 1996-2005, Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -45,8 +45,6 @@ public:
 
 	virtual void WeaponIdle();
 
-	virtual float GetInaccuracy() const;
-
 	virtual CSWeaponID GetWeaponID( void ) const		{ return WEAPON_GLOCK; }
 
 private:
@@ -70,14 +68,8 @@ BEGIN_NETWORK_TABLE( CWeaponGlock, DT_WeaponGlock )
 	#endif
 END_NETWORK_TABLE()
 
-#ifdef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CWeaponGlock )
-	DEFINE_PRED_FIELD( m_bBurstMode, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_iGlock18ShotsFired, FIELD_INTEGER, 0 ),
-	DEFINE_PRED_FIELD( m_flGlock18Shoot, FIELD_FLOAT, 0 ),
-	DEFINE_PRED_FIELD( m_flLastFire, FIELD_FLOAT, 0 ),
 END_PREDICTION_DATA()
-#endif
 
 LINK_ENTITY_TO_CLASS( weapon_glock, CWeaponGlock );
 PRECACHE_WEAPON_REGISTER( weapon_glock );
@@ -127,47 +119,6 @@ void CWeaponGlock::SecondaryAttack()
 	}
 	
 	m_flNextSecondaryAttack = gpGlobals->curtime + 0.3;
-}
-
-float CWeaponGlock::GetInaccuracy() const
-{
-	if (weapon_accuracy_model.GetInt() == 1)
-	{
-		CCSPlayer* pPlayer = GetPlayerOwner();
-		if (!pPlayer)
-			return 0.0f;
-
-		if (m_bBurstMode)
-		{
-			if (!FBitSet(pPlayer->GetFlags(), FL_ONGROUND))
-				return 1.2f * (1 - m_flAccuracy);
-
-			else if (pPlayer->GetAbsVelocity().Length2D() > 5)
-				return 0.185f * (1 - m_flAccuracy);
-
-			else if (FBitSet(pPlayer->GetFlags(), FL_DUCKING))
-				return 0.095f * (1 - m_flAccuracy);
-
-			else
-				return 0.3f * (1 - m_flAccuracy);
-		}
-		else
-		{
-			if (!FBitSet(pPlayer->GetFlags(), FL_ONGROUND))
-				return 1.0f * (1 - m_flAccuracy);
-
-			else if (pPlayer->GetAbsVelocity().Length2D() > 5)
-				return 0.165f * (1 - m_flAccuracy);
-
-			else if (FBitSet(pPlayer->GetFlags(), FL_DUCKING))
-				return 0.075f * (1 - m_flAccuracy);
-
-			else
-				return 0.1f * (1 - m_flAccuracy);
-		}
-	}
-	else
-		return BaseClass::GetInaccuracy();
 }
 
 void CWeaponGlock::PrimaryAttack()
@@ -227,15 +178,14 @@ void CWeaponGlock::FireRemaining( int &shotsFired, float &shootTime )
 	// TODO FIXME damage = 18, rangemode 0.9
 	
 	// Dispatch the FX right away with full accuracy.
-	FX_FireBullets(
+	FX_FireBullets( 
 		pPlayer->entindex(),
-		pPlayer->Weapon_ShootPosition(),
-		pPlayer->EyeAngles() + 2.0f * pPlayer->GetPunchAngle(),
+		pPlayer->Weapon_ShootPosition(), 
+		pPlayer->EyeAngles() + 2.0f * pPlayer->GetPunchAngle(), 
 		GetWeaponID(),
 		Secondary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255, // wrap it for network traffic so it's the same between client and server
-		0.0f,
-		0.05f );
+		0.05 );
 	
 	/*
 	#if defined( CLIENT_WEAPONS )
@@ -336,7 +286,6 @@ void CWeaponGlock::GlockFire( float flSpread, bool bFireBurst )
 		GetWeaponID(),
 		Primary_Mode,
 		CBaseEntity::GetPredictionRandomSeed() & 255, // wrap it for network traffic so it's the same between client and server
-		0.0f,
 		flSpread );
 
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + flCycleTime;

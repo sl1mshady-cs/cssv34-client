@@ -77,7 +77,7 @@ void BlackMarketAddWeapon( const char *pWeaponName, CCSPlayer *pBuyer )
 	if ( pBuyer && pBuyer->IsBot() )
 		return;
 
-	CSWeaponID iWeaponID = AliasToWeaponID( pWeaponName );
+	CSWeaponID iWeaponID = (CSWeaponID)AliasToWeaponID( pWeaponName );
 
 	TrackAutoBuyPurchases( pWeaponName, pBuyer );
 

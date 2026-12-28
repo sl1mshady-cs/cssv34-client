@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -13,7 +13,6 @@
 #else
 	#include "cs_player.h"
 	#include "ilagcompensationmanager.h"
-	#include "cs_gamestats.h"
 #endif
 
 
@@ -80,16 +79,6 @@ END_NETWORK_TABLE()
 #if defined CLIENT_DLL
 BEGIN_PREDICTION_DATA( CKnife )
 	DEFINE_PRED_FIELD( m_flSmackTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
-	// The delayed impact must come from the same command as its predicted timer.
-	// Restore only the trace values Smack consumes; never save raw pointers.
-	DEFINE_PRED_FIELD( m_bStab, FIELD_BOOLEAN, 0 ),
-	DEFINE_PRED_FIELD( m_pTraceHitEnt, FIELD_EHANDLE, 0 ),
-	DEFINE_PRED_FIELD( m_trHit.startpos, FIELD_VECTOR, 0 ),
-	DEFINE_PRED_FIELD( m_trHit.endpos, FIELD_VECTOR, 0 ),
-	DEFINE_PRED_FIELD( m_trHit.fraction, FIELD_FLOAT, 0 ),
-	DEFINE_PRED_FIELD( m_trHit.surface.flags, FIELD_SHORT, 0 ),
-	DEFINE_PRED_FIELD( m_trHit.surface.surfaceProps, FIELD_SHORT, 0 ),
-	DEFINE_PRED_FIELD( m_trHit.hitbox, FIELD_INTEGER, 0 ),
 END_PREDICTION_DATA()
 #endif
 
@@ -100,7 +89,7 @@ PRECACHE_WEAPON_REGISTER( weapon_knife );
 #ifndef CLIENT_DLL
 
 	BEGIN_DATADESC( CKnife )
-		DEFINE_THINKFUNC( Smack )
+		DEFINE_FUNCTION( Smack )
 	END_DATADESC()
 
 #endif
@@ -111,14 +100,6 @@ PRECACHE_WEAPON_REGISTER( weapon_knife );
 
 CKnife::CKnife()
 {
-	m_bStab = false;
-	m_trHit.startpos.Init();
-	m_trHit.endpos.Init();
-	m_trHit.fraction = 1.0f;
-	m_trHit.surface.flags = 0;
-	m_trHit.surface.surfaceProps = 0;
-	m_trHit.hitbox = 0;
-	m_trHit.m_pEnt = NULL;
 }
 
 
@@ -335,17 +316,7 @@ void CKnife::WeaponIdle()
 	SendWeaponAnim( ACT_VM_IDLE );
 }
 
-//=============================================================================
-// HPE_BEGIN:
-// [tj] Hacky cheat code to control knife damage
-//=============================================================================
-#ifndef CLIENT_DLL
-	ConVar KnifeDamageScale("knife_damage_scale", "100", FCVAR_DEVELOPMENTONLY);
-#endif
 
-//=============================================================================
-// HPE_END
-//=============================================================================
 
 
 bool CKnife::SwingOrStab( bool bStab )
@@ -427,9 +398,9 @@ bool CKnife::SwingOrStab( bool bStab )
 		EmitSound( filter, entindex(), "Weapon_Knife.Slash" );
 	}
 
+	
 #ifndef CLIENT_DLL
 
-	float flDamage = 0.0f;
 	if ( bDidHit )
 	{
 		// play thwack, smack, or dong sound
@@ -441,7 +412,7 @@ bool CKnife::SwingOrStab( bool bStab )
 
 		ClearMultiDamage();
 		
-		flDamage = 42.0f;
+		float flDamage = 42.0f;
 
 		if ( bStab )
 		{
@@ -477,26 +448,12 @@ bool CKnife::SwingOrStab( bool bStab )
 			}
 		}
 
-        //=============================================================================
-        // HPE_BEGIN:
-        // [tj] Hacky cheat to lower knife damage for testing
-        //=============================================================================
-         
-        flDamage *= (KnifeDamageScale.GetInt() / 100.0f);
-         
-        //=============================================================================
-        // HPE_END
-        //=============================================================================
-        
-
 		CTakeDamageInfo info( pPlayer, pPlayer, flDamage, DMG_BULLET | DMG_NEVERGIB );
 
 		CalculateMeleeDamageForce( &info, vForward, tr.endpos, 1.0f/flDamage );
 		pEntity->DispatchTraceAttack( info, vForward, &tr ); 
 		ApplyMultiDamage();
 	}
-
-	CCS_GameStats.Event_KnifeUse( pPlayer, bStab, flDamage );
 
 #endif
 

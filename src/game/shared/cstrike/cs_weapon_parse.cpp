@@ -307,7 +307,7 @@ void CCSWeaponInfo::Parse( KeyValues *pKeyValuesData, const char *szWeaponName )
 
 	if ( CSGameRules()->IsBlackMarket() )
 	{
-		CSWeaponID iWeaponID = AliasToWeaponID( GetTranslatedWeaponAlias ( szWeaponName ) );
+		CSWeaponID iWeaponID = (CSWeaponID)AliasToWeaponID( GetTranslatedWeaponAlias ( szWeaponName ) );
 
 		m_iDefaultPrice = m_iWeaponPrice;
 		m_iPreviousPrice = CSGameRules()->GetBlackMarketPreviousPriceForWeapon( iWeaponID );

@@ -34,19 +34,17 @@ public:
 void C_TEFireBullets::PostDataUpdate( DataUpdateType_t updateType )
 {
 	// Create the effect.
-	
+
 	m_vecAngles.z = 0;
-	
-	FX_FireBullets( 
-		m_iPlayer+1,
+
+	FX_FireBullets(
+		m_iPlayer + 1,
 		m_vecOrigin,
 		m_vecAngles,
 		m_iWeaponID,
 		m_iMode,
 		m_iSeed,
-		m_fInaccuracy,
-		m_fSpread
-		);
+		m_fSpread);
 }
 
 
@@ -76,14 +74,13 @@ public:
 public:
 	int		m_iPlayer;
 	Vector	m_vecOrigin;
-	PlantBombOption_t	m_option;
 };
 
 
 void C_TEPlantBomb::PostDataUpdate( DataUpdateType_t updateType )
 {
 	// Create the effect.
-	FX_PlantBomb( m_iPlayer+1, m_vecOrigin, m_option );
+	FX_PlantBomb( m_iPlayer+1, m_vecOrigin );
 }
 
 

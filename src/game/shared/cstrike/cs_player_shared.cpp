@@ -768,17 +768,11 @@ bool CCSPlayer::CanMove() const
 
 void CCSPlayer::OnJump( float fImpulse )
 {
-	CWeaponCSBase* pActiveWeapon = GetActiveCSWeapon();
-	if ( pActiveWeapon != NULL )
-		pActiveWeapon->OnJump(fImpulse);
 }
 
 
 void CCSPlayer::OnLand( float fVelocity )
 {
-	CWeaponCSBase* pActiveWeapon = GetActiveCSWeapon();
-	if ( pActiveWeapon != NULL )
-		pActiveWeapon->OnLand(fVelocity);
 }
 
 

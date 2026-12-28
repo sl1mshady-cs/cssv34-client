@@ -1,4 +1,4 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
 // Purpose: 
 //
@@ -14,7 +14,6 @@
 #include "datacache/imdlcache.h"
 
 
-
 #ifdef CLIENT_DLL
 
 	#include "c_cs_player.h"
@@ -23,7 +22,6 @@
 
 	#include "cs_player.h"
 	#include "items.h"
-	#include "../../server/cstrike/cs_gamestats.h"
 
 #endif
 
@@ -50,16 +48,12 @@ END_NETWORK_TABLE()
 #if defined CLIENT_DLL
 BEGIN_PREDICTION_DATA( CBaseCSGrenade )
 	DEFINE_PRED_FIELD( m_bRedraw, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_bPinPulled, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_fThrowTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bRedraw, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
 END_PREDICTION_DATA()
 #endif
 
 LINK_ENTITY_TO_CLASS( weapon_basecsgrenade, CBaseCSGrenade );
 
-#ifndef CLIENT_DLL
-ConVar sv_ignoregrenaderadio( "sv_ignoregrenaderadio", "0", 0, "Turn off Fire in the hole messages" );
-#endif
 
 CBaseCSGrenade::CBaseCSGrenade()
 {
@@ -109,7 +103,7 @@ bool CBaseCSGrenade::Deploy()
 bool CBaseCSGrenade::Holster( CBaseCombatWeapon *pSwitchingTo )
 {
 	m_bRedraw = false;
-	m_bPinPulled = false; // when this is holstered make sure the pin isnâ€™t pulled.
+	m_bPinPulled = false; // when this is holstered make sure the pin isn’t pulled.
 	m_fThrowTime = 0;
 
 #ifndef CLIENT_DLL
@@ -348,12 +342,7 @@ void CBaseCSGrenade::ItemPostFrame()
 
 		Vector vForward, vRight, vUp;
 
-		if ( angThrow.x < 0 )
-		{
-			angThrow.x += 360; // make sure we have a positive angle from LocalEyeAngles()
-		}
-
-		if ( angThrow.x < 90 )
+		if (angThrow.x < 90 )
 			angThrow.x = -10 + angThrow.x * ((90 + 10) / 90.0);
 		else
 		{
@@ -388,13 +377,7 @@ void CBaseCSGrenade::ItemPostFrame()
 		CCSPlayer *pCSPlayer = ToCSPlayer( pPlayer );
 
 		if( pCSPlayer )
-		{
-			if ( !sv_ignoregrenaderadio.GetBool() )
-			{
-				pCSPlayer->Radio( "Radio.FireInTheHole",   "#Cstrike_TitlesTXT_Fire_in_the_hole" );
-			}
-			CCS_GameStats.IncrementStat(pCSPlayer, CSSTAT_GRENADES_THROWN, 1);
-		}
+			pCSPlayer->Radio( "Radio.FireInTheHole",   "#Cstrike_TitlesTXT_Fire_in_the_hole" );
 	}
 
 	void CBaseCSGrenade::DropGrenade()
@@ -413,13 +396,6 @@ void CBaseCSGrenade::ItemPostFrame()
 		Vector vecVel = pPlayer->GetAbsVelocity();
 
 		EmitGrenade( vecSrc, vec3_angle, vecVel, AngularImpulse(600,random->RandomInt(-1200,1200),0), pPlayer );
-
-		CCSPlayer *pCSPlayer = ToCSPlayer( pPlayer );
-
-		if( pCSPlayer )
-		{
-			CCS_GameStats.IncrementStat(pCSPlayer, CSSTAT_GRENADES_THROWN, 1);
-		}
 
 		m_bRedraw = true;
 		m_fThrowTime = 0.0f;
