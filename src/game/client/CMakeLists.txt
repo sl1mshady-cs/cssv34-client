@@ -778,6 +778,7 @@ if(GAMES STREQUAL "cstrike")
         cstrike/hud_account.cpp
         cstrike/hud_armor.cpp
         cstrike/hud_c4.cpp
+        cstrike/hud_cm.cpp
         cstrike/hud_deathnotice.cpp
         cstrike/hud_defuser.cpp
         cstrike/hud_flashbang.cpp
