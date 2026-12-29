@@ -104,17 +104,12 @@ namespace
         if (utf8.empty())
             return std::wstring();
 
-        std::vector<uchar16> utf16(utf8.size() + 1, 0);
-        V_UTF8ToUnicode(utf8.c_str(), utf16.data(), static_cast<int>(utf16.size() * sizeof(uchar16)));
-
-        std::wstring out;
-        out.reserve(utf8.size());
-        for (size_t i = 0; utf16[i] != 0; ++i)
-        {
-            out.push_back(static_cast<wchar_t>(utf16[i]));
-        }
+        std::wstring out(utf8.size() + 1, L'\0');
+        V_UTF8ToUnicode(utf8.c_str(), &out[0], static_cast<int>(out.size() * sizeof(wchar_t)));
+        out.resize(wcslen(out.c_str()));
         return out;
     }
+
 
     static std::vector<std::vector<ColorSegment>> ParseHudColoredLines(const std::string& raw, const Color& defaultColor)
     {
