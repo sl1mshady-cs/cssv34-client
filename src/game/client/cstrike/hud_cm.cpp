@@ -20,7 +20,6 @@
 #include <cstring>
 #include <algorithm>
 
-#include <Windows.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -105,16 +104,18 @@ namespace
         if (utf8.empty())
             return std::wstring();
 
-        int needed = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
-        if (needed <= 0)
-            return std::wstring();
+        std::vector<uchar16> utf16(utf8.size() + 1, 0);
+        V_UTF8ToUnicode(utf8.c_str(), utf16.data(), static_cast<int>(utf16.size() * sizeof(uchar16)));
 
-        std::wstring out(needed, L'\0');
-        MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), &out[0], needed);
+        std::wstring out;
+        out.reserve(utf8.size());
+        for (size_t i = 0; utf16[i] != 0; ++i)
+        {
+            out.push_back(static_cast<wchar_t>(utf16[i]));
+        }
         return out;
     }
 
-    // Parses \x01 (default), \x07RRGGBB, \x08RRGGBBAA, and \n line breaks
     static std::vector<std::vector<ColorSegment>> ParseHudColoredLines(const std::string& raw, const Color& defaultColor)
     {
         std::vector<std::vector<ColorSegment>> result;
