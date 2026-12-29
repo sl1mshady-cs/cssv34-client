@@ -308,7 +308,7 @@ EOS_P2P_SocketId CEOSNet::MakeSocketId(const char* name) const
     return socketId;
 }
 
-ESendResult CEOSNet::SendP2PPacket(const char* dest_puid, const char* data, int size, int channel)
+ESendResult CEOSNet::SendP2PPacket(const char* dest_puid, const char* data, int size, int channel, bool bReliable)
 {
     if (!m_bInitialized) return SendNotInitialized;
     if (!m_bLoggedIn)    return SendNotLoggedIn;

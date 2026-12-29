@@ -246,21 +246,20 @@ void CSteamIDMgr::UpdateMappings(bool bAsServer)
 {
 #ifdef REVEMU_ENABLE_EOS
     const std::string& puid = eosnet.GetLocalPUID();
-    if (puid.empty())
-    {
-        m_bAsServer = bAsServer;
-        return;
-    }
-
     m_bAsServer = bAsServer;
 
-    const uint64 id = bAsServer
-        ? m_gameServer.ConvertToUint64()
-        : m_Individual.ConvertToUint64();
+    if (puid.empty())
+        return;
 
-    g_PUIDMapper.RegisterMapping(id, puid.c_str());
+    const uint64 userId = m_Individual.ConvertToUint64();
+    g_PUIDMapper.RegisterMapping(userId, puid.c_str());
+    SIDMgrLog("Registered mapping: user = %llu <-> %s\n", userId, puid.c_str());
 
-    SIDMgrLog("Registered mapping: %s = %llu <-> %s\n",
-        bAsServer ? "gameserver" : "user", id, puid.c_str());
+    if (bAsServer)
+    {
+        const uint64 gsId = m_gameServer.ConvertToUint64();
+        g_PUIDMapper.RegisterMapping(gsId, puid.c_str());
+        SIDMgrLog("Registered mapping: gameserver = %llu <-> %s\n", gsId, puid.c_str());
+    }
 #endif
 }

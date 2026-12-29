@@ -56,7 +56,7 @@ public:
     std::string GetLocalPUID() const;
     void LogStatus() const;
 
-    ESendResult SendP2PPacket(const char* dest_puid, const char* data, int size, int channel = 0);
+    ESendResult SendP2PPacket(const char* dest_puid, const char* data, int size, int channel = 0, bool bReliable = false);
     EReceiveResult ReceiveP2PPacket(char* data, int* size, char* from_puid, int fromLen, int channel = 0);
 
 private:

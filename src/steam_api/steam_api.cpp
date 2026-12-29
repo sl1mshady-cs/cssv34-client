@@ -268,6 +268,7 @@ S_API bool S_CALLTYPE SteamGameServer_InitSafe(uint32 unIP, uint16 usSteamPort, 
 
 S_API void S_CALLTYPE SteamGameServer_Shutdown() 
 {
+	SteamGameServer()->LogOff();
 }
 
 S_API void S_CALLTYPE SteamGameServer_RunCallbacks() 

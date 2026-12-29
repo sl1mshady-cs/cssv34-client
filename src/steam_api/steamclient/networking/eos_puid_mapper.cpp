@@ -1,6 +1,7 @@
 #include "eos_puid_mapper.h"
 #include <cstring>
 #include "tier0/logging.h"
+#include "steam/steamclientpublic.h"
 
 PUIDMapper g_PUIDMapper;
 
@@ -178,7 +179,12 @@ void PUIDMapper::RegisterMapping(uint64 steamId, const char* puid, bool sendToSe
 
 	std::string puidStr(puid);
 	m_SteamToPuid[steamId] = puidStr;
-	m_PuidToSteam[puidStr] = steamId;
+
+	CSteamID sid(steamId);
+	if (m_PuidToSteam.find(puidStr) == m_PuidToSteam.end() || sid.BIndividualAccount())
+	{
+		m_PuidToSteam[puidStr] = steamId;
+	}
 
 	if (sendToServer)
 	{
@@ -189,6 +195,7 @@ void PUIDMapper::RegisterMapping(uint64 steamId, const char* puid, bool sendToSe
 		SendPacket(pkt);
 	}
 }
+
 
 const char* PUIDMapper::GetPUID(uint64 steamId)
 {

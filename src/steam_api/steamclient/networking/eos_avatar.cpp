@@ -1,7 +1,9 @@
 #include "eos_avatar.h"
 #include "eos_puid_mapper.h"
 #include <tier0/platform.h>
+#include <tier0/dbg.h>
 #include <tier1/checksum_crc.h>
+#include <tier1/convar.h>
 #include <filesystem.h>
 #include <cstring>
 #include <algorithm>
@@ -17,8 +19,30 @@
 
 CEOSAvatarImage avatar;
 
+ConVar rev_avatar_debug("rev_avatar_debug", "0", FCVAR_ARCHIVE, "Enable debug logging for EOS P2P avatars");
+
+#define AVATAR_LOG(...) \
+	do { \
+		if (rev_avatar_debug.GetBool()) { \
+			Msg("[EOSAvatar] " __VA_ARGS__); \
+		} \
+	} while (0)
+
 static constexpr double AVATAR_REQUEST_COOLDOWN = 5.0;
 static constexpr double AVATAR_REFRESH_INTERVAL = 15.0;
+
+static const char* SendResultToString(ESendResult res)
+{
+	switch (res)
+	{
+	case Sent:               return "Sent";
+	case SendNotInitialized: return "SendNotInitialized";
+	case SendNotLoggedIn:    return "SendNotLoggedIn";
+	case SendOffline:        return "SendOffline";
+	case TooLarge:           return "TooLarge";
+	default:                 return "Unknown";
+	}
+}
 
 int CEOSAvatarImage::GetDimensionForSize(EAvatarSize size)
 {
@@ -41,10 +65,12 @@ void CEOSAvatarImage::Initialize()
 	m_LocalAvatarHash = 0;
 
 	receiver.AddReceiveHandler(this);
+	AVATAR_LOG("Initialized on P2P channel %d\n", AVATAR_P2P_CHANNEL);
 }
 
 void CEOSAvatarImage::Shutdown()
 {
+	AVATAR_LOG("Shutdown (cached users: %zu, entries: %zu)\n", m_UserMap.size(), m_Avatars.size());
 	receiver.RemoveReceiveHandler(this);
 	m_Avatars.clear();
 	m_UserMap.clear();
@@ -74,7 +100,11 @@ int CEOSAvatarImage::StoreAvatarData(EAvatarSize size, const uint8* rgbaData, in
 	int dim = GetDimensionForSize(size);
 	int expectedBytes = dim * dim * 4;
 	if (dim <= 0 || !rgbaData || dataBytes < expectedBytes)
+	{
+		AVATAR_LOG("StoreAvatarData failed: dim=%d, data=%p, bytes=%d (expected %d)\n",
+			dim, rgbaData, dataBytes, expectedBytes);
 		return 0;
+	}
 
 	AvatarEntry entry;
 	entry.width = dim;
@@ -82,17 +112,25 @@ int CEOSAvatarImage::StoreAvatarData(EAvatarSize size, const uint8* rgbaData, in
 	entry.rgba.assign(rgbaData, rgbaData + expectedBytes);
 
 	m_Avatars.push_back(std::move(entry));
-	return (int)m_Avatars.size() - 1;
+	int newHandle = (int)m_Avatars.size() - 1;
+	AVATAR_LOG("Stored avatar %dx%d -> handle=%d\n", dim, dim, newHandle);
+	return newHandle;
 }
 
 void CEOSAvatarImage::NotifyAvatarChanged(const char* puid)
 {
 	if (!puid || !puid[0] || !g_pSteamClient || !g_pSteamClient->callbacks_client)
+	{
+		AVATAR_LOG("NotifyAvatarChanged skipped: invalid puid or g_pSteamClient\n");
 		return;
+	}
 
 	uint64 steamId64 = g_PUIDMapper.GetSteamID(puid);
 	if (steamId64 == 0)
+	{
+		AVATAR_LOG("NotifyAvatarChanged: PUID '%s' has no mapped SteamID64 yet\n", puid);
 		return;
+	}
 
 	PersonaStateChange_t ch;
 	ch.m_ulSteamID = steamId64;
@@ -100,6 +138,9 @@ void CEOSAvatarImage::NotifyAvatarChanged(const char* puid)
 
 	g_pSteamClient->callbacks_client->AddCallbackResult(
 		PersonaStateChange_t::k_iCallback, &ch, sizeof(ch));
+
+	AVATAR_LOG("Fired PersonaStateChange_t (k_EPersonaChangeAvatar) for PUID='%s' (SteamID=%llu)\n",
+		puid, (unsigned long long)steamId64);
 }
 
 bool CEOSAvatarImage::Request(const char* puid)
@@ -110,42 +151,31 @@ bool CEOSAvatarImage::Request(const char* puid)
 	if (strcmp(eosnet.GetLocalPUID().c_str(), puid) == 0)
 		return false;
 
-	const EAvatarSize sizes[] = {
-		EAvatarSize::AvatarSize32x32,
-		EAvatarSize::AvatarSize64x64,
-		EAvatarSize::AvatarSize184x184
-	};
-
 	UserAvatars& userEntry = m_UserMap[puid];
 	double now = Plat_FloatTime();
-	bool anyMissing = false;
 
-	for (EAvatarSize sz : sizes)
+	bool missing = !IsAvatarAvailable(puid, EAvatarSize::AvatarSize64x64);
+
+	if (missing && (now - userEntry.lastRequestTime[0] >= AVATAR_REQUEST_COOLDOWN))
 	{
-		if (!IsAvatarAvailable(puid, sz))
-		{
-			anyMissing = true;
-			int idx = (int)sz;
-			if (now - userEntry.lastRequestTime[idx] >= AVATAR_REQUEST_COOLDOWN)
-			{
-				userEntry.lastRequestTime[idx] = now;
+		userEntry.lastRequestTime[0] = now;
 
-				Packet_AvatarImageRequest req;
-				req.type = PACKET_AVATARIMAGEREQUEST_ID;
-				req.size = sz;
-				req.knownHash = userEntry.cachedHash;
+		Packet_AvatarImageRequest req;
+		req.type = PACKET_AVATARIMAGEREQUEST_ID;
+		req.size = EAvatarSize::AvatarSize64x64;
+		req.knownHash = userEntry.cachedHash;
 
-				eosnet.SendP2PPacket(puid, (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL);
-			}
-		}
+		ESendResult res = eosnet.SendP2PPacket(puid, (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL, true);
+		AVATAR_LOG("Request() -> PUID='%s', size=64x64, knownHash=0x%08X, result=%s\n",
+			puid, req.knownHash, SendResultToString(res));
 	}
 
-	if (!anyMissing && userEntry.nextRefreshTime == 0.0)
+	if (!missing && userEntry.nextRefreshTime == 0.0)
 	{
 		userEntry.nextRefreshTime = now + AVATAR_REFRESH_INTERVAL;
 	}
 
-	return anyMissing;
+	return missing;
 }
 
 void CEOSAvatarImage::Tick()
@@ -154,57 +184,46 @@ void CEOSAvatarImage::Tick()
 		return;
 
 	const double now = Plat_FloatTime();
-	const EAvatarSize sizes[] = {
-		EAvatarSize::AvatarSize32x32,
-		EAvatarSize::AvatarSize64x64,
-		EAvatarSize::AvatarSize184x184
-	};
 
 	for (auto& kv : m_UserMap)
 	{
 		const std::string& puid = kv.first;
 		UserAvatars& userEntry = kv.second;
 
-		bool allLoaded = true;
-		for (EAvatarSize sz : sizes)
+		bool loaded = IsAvatarAvailable(puid.c_str(), EAvatarSize::AvatarSize64x64);
+
+		if (!loaded)
 		{
-			if (!IsAvatarAvailable(puid.c_str(), sz))
+			if (now - userEntry.lastRequestTime[0] >= AVATAR_REQUEST_COOLDOWN)
 			{
-				allLoaded = false;
-				int idx = (int)sz;
-				if (now - userEntry.lastRequestTime[idx] >= AVATAR_REQUEST_COOLDOWN)
-				{
-					userEntry.lastRequestTime[idx] = now;
-
-					Packet_AvatarImageRequest req;
-					req.type = PACKET_AVATARIMAGEREQUEST_ID;
-					req.size = sz;
-					req.knownHash = userEntry.cachedHash;
-
-					eosnet.SendP2PPacket(puid.c_str(), (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL);
-				}
-			}
-		}
-
-		if (allLoaded && now >= userEntry.nextRefreshTime)
-		{
-			userEntry.nextRefreshTime = now + AVATAR_REFRESH_INTERVAL;
-
-			for (EAvatarSize sz : sizes)
-			{
-				userEntry.lastRequestTime[(int)sz] = now;
+				userEntry.lastRequestTime[0] = now;
 
 				Packet_AvatarImageRequest req;
 				req.type = PACKET_AVATARIMAGEREQUEST_ID;
-				req.size = sz;
+				req.size = EAvatarSize::AvatarSize64x64;
 				req.knownHash = userEntry.cachedHash;
 
-				eosnet.SendP2PPacket(puid.c_str(), (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL);
+				ESendResult res = eosnet.SendP2PPacket(puid.c_str(), (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL, true);
+				AVATAR_LOG("Tick() retry missing -> PUID='%s', knownHash=0x%08X, result=%s\n",
+					puid.c_str(), req.knownHash, SendResultToString(res));
 			}
+		}
+		else if (now >= userEntry.nextRefreshTime)
+		{
+			userEntry.nextRefreshTime = now + AVATAR_REFRESH_INTERVAL;
+			userEntry.lastRequestTime[0] = now;
+
+			Packet_AvatarImageRequest req;
+			req.type = PACKET_AVATARIMAGEREQUEST_ID;
+			req.size = EAvatarSize::AvatarSize64x64;
+			req.knownHash = userEntry.cachedHash;
+
+			ESendResult res = eosnet.SendP2PPacket(puid.c_str(), (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL, true);
+			AVATAR_LOG("Tick() periodic refresh -> PUID='%s', knownHash=0x%08X, result=%s\n",
+				puid.c_str(), req.knownHash, SendResultToString(res));
 		}
 	}
 }
-
 
 int CEOSAvatarImage::GetAvatar(EAvatarSize size, const char* puid)
 {
@@ -262,12 +281,17 @@ void CEOSAvatarImage::ResizeRGBA(const uint8* src, int srcW, int srcH, uint8* ds
 int CEOSAvatarImage::SetLocalAvatarFromFile(const char* file)
 {
 	if (!file || !file[0])
+	{
+		AVATAR_LOG("SetLocalAvatarFromFile: empty path\n");
 		return 0;
+	}
 
 	int width = 0, height = 0, channels = 0;
 	uint8* pixels = stbi_load(file, &width, &height, &channels, 4);
 	if (!pixels || width <= 0 || height <= 0)
 	{
+		AVATAR_LOG("SetLocalAvatarFromFile: stbi_load failed for '%s' (reason: %s)\n",
+			file, stbi_failure_reason() ? stbi_failure_reason() : "unknown");
 		if (pixels)
 			stbi_image_free(pixels);
 		return 0;
@@ -278,6 +302,9 @@ int CEOSAvatarImage::SetLocalAvatarFromFile(const char* file)
 	CRC32_ProcessBuffer(&crc, pixels, width * height * 4);
 	CRC32_Final(&crc);
 	m_LocalAvatarHash = (crc != 0) ? (uint32)crc : 1;
+
+	AVATAR_LOG("SetLocalAvatarFromFile: loaded '%s' (%dx%d, channels=%d), hash=0x%08X\n",
+		file, width, height, channels, m_LocalAvatarHash);
 
 	const EAvatarSize sizes[] = {
 		EAvatarSize::AvatarSize32x32,
@@ -357,28 +384,40 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 	if (packetType == PACKET_AVATARIMAGEUNCHANGED_ID)
 	{
 		if (size < (int)sizeof(Packet_AvatarImageUnchanged))
+		{
+			AVATAR_LOG("PacketReceived UNCHANGED: invalid size=%d from '%s'\n", size, puid);
 			return;
+		}
 
 		const Packet_AvatarImageUnchanged* unch = (const Packet_AvatarImageUnchanged*)data;
 		UserAvatars& userEntry = m_UserMap[puid];
 		userEntry.cachedHash = unch->avatarHash;
 		userEntry.nextRefreshTime = Plat_FloatTime() + AVATAR_REFRESH_INTERVAL;
+
+		AVATAR_LOG("PacketReceived UNCHANGED from '%s': hash=0x%08X (next refresh in %.1fs)\n",
+			puid, unch->avatarHash, AVATAR_REFRESH_INTERVAL);
 	}
 	else if (packetType == PACKET_AVATARIMAGERESPONSE_ID)
 	{
 		constexpr int headerSize = offsetof(Packet_AvatarImageResponse, data);
 		if (size < headerSize)
+		{
+			AVATAR_LOG("PacketReceived RESPONSE: packet too small (%d < %d) from '%s'\n", size, headerSize, puid);
 			return;
+		}
 
 		const Packet_AvatarImageResponse* resp = (const Packet_AvatarImageResponse*)data;
-		int idx = (int)resp->size;
-		if (idx < 0 || idx >= (int)EAvatarSize::AvatarSizeCount)
+		int srcDim = GetDimensionForSize(resp->size);
+		int sizeBytes = srcDim * srcDim * 4;
+		if (srcDim <= 0 || size < headerSize + sizeBytes)
+		{
+			AVATAR_LOG("PacketReceived RESPONSE: invalid payload from '%s' (srcDim=%d, size=%d, expected=%d)\n",
+				puid, srcDim, size, headerSize + sizeBytes);
 			return;
+		}
 
-		int dim = GetDimensionForSize(resp->size);
-		int sizeBytes = dim * dim * 4;
-		if (dim <= 0 || size < headerSize + sizeBytes)
-			return;
+		AVATAR_LOG("PacketReceived RESPONSE from '%s': size=%dx%d, packetBytes=%d, hash=0x%08X\n",
+			puid, srcDim, srcDim, size, resp->avatarHash);
 
 		UserAvatars& userEntry = m_UserMap[puid];
 		if (resp->avatarHash != 0)
@@ -386,28 +425,68 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 			userEntry.cachedHash = resp->avatarHash;
 		}
 
-		int handle = StoreAvatarData(resp->size, resp->data, sizeBytes);
-		if (handle > 0)
-		{
-			userEntry.handles[idx] = handle;
-			userEntry.nextRefreshTime = Plat_FloatTime() + AVATAR_REFRESH_INTERVAL;
+		const EAvatarSize sizes[] = {
+			EAvatarSize::AvatarSize32x32,
+			EAvatarSize::AvatarSize64x64,
+			EAvatarSize::AvatarSize184x184
+		};
 
+		std::vector<uint8> resizedBuf;
+		bool anyStored = false;
+
+		for (EAvatarSize sz : sizes)
+		{
+			int targetDim = GetDimensionForSize(sz);
+			int targetBytes = targetDim * targetDim * 4;
+			int handle = 0;
+
+			if (targetDim == srcDim)
+			{
+				handle = StoreAvatarData(sz, resp->data, sizeBytes);
+			}
+			else
+			{
+				resizedBuf.resize(targetBytes);
+				ResizeRGBA(resp->data, srcDim, srcDim, resizedBuf.data(), targetDim, targetDim);
+				handle = StoreAvatarData(sz, resizedBuf.data(), targetBytes);
+			}
+
+			if (handle > 0)
+			{
+				userEntry.handles[(int)sz] = handle;
+				anyStored = true;
+			}
+		}
+
+		if (anyStored)
+		{
+			userEntry.nextRefreshTime = Plat_FloatTime() + AVATAR_REFRESH_INTERVAL;
 			NotifyAvatarChanged(puid);
 		}
 	}
 	else if (packetType == PACKET_AVATARIMAGEREQUEST_ID)
 	{
 		if (size < (int)sizeof(Packet_AvatarImageRequest))
+		{
+			AVATAR_LOG("PacketReceived REQUEST: invalid size=%d from '%s'\n", size, puid);
 			return;
+		}
 
 		const Packet_AvatarImageRequest* req = (const Packet_AvatarImageRequest*)data;
 		int idx = (int)req->size;
 		if (idx < 0 || idx >= (int)EAvatarSize::AvatarSizeCount)
+		{
+			AVATAR_LOG("PacketReceived REQUEST: invalid size enum=%d from '%s'\n", idx, puid);
 			return;
+		}
 
 		int localHandle = m_LocalAvatars[idx];
 		if (localHandle <= 0 || localHandle >= (int)m_Avatars.size())
+		{
+			AVATAR_LOG("PacketReceived REQUEST from '%s' (size=%d): local avatar not loaded yet (handle=%d)\n",
+				puid, GetDimensionForSize(req->size), localHandle);
 			return;
+		}
 
 		if (m_LocalAvatarHash != 0 && req->knownHash == m_LocalAvatarHash)
 		{
@@ -416,13 +495,19 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 			unch.size = req->size;
 			unch.avatarHash = m_LocalAvatarHash;
 
-			eosnet.SendP2PPacket(puid, (const char*)&unch, sizeof(unch), AVATAR_P2P_CHANNEL);
+			ESendResult res = eosnet.SendP2PPacket(puid, (const char*)&unch, sizeof(unch), AVATAR_P2P_CHANNEL, true);
+			AVATAR_LOG("PacketReceived REQUEST from '%s': hash matches (0x%08X) -> sent UNCHANGED (%s)\n",
+				puid, m_LocalAvatarHash, SendResultToString(res));
 			return;
 		}
 
 		const auto& localRgba = m_Avatars[localHandle].rgba;
 		if (localRgba.empty() || (int)localRgba.size() > AVATAR_MAXSIZE)
+		{
+			AVATAR_LOG("PacketReceived REQUEST from '%s': invalid localRgba size=%zu (max=%d)\n",
+				puid, localRgba.size(), AVATAR_MAXSIZE);
 			return;
+		}
 
 		constexpr int headerSize = offsetof(Packet_AvatarImageResponse, data);
 		const int actualPacketSize = headerSize + (int)localRgba.size();
@@ -434,6 +519,14 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 		resp->avatarHash = m_LocalAvatarHash;
 		memcpy(resp->data, localRgba.data(), localRgba.size());
 
-		eosnet.SendP2PPacket(puid, (const char*)packetBuf.data(), actualPacketSize, AVATAR_P2P_CHANNEL);
+		ESendResult res = eosnet.SendP2PPacket(puid, (const char*)packetBuf.data(), actualPacketSize, AVATAR_P2P_CHANNEL, true);
+		AVATAR_LOG("PacketReceived REQUEST from '%s' (knownHash=0x%08X != 0x%08X): sent RESPONSE %dx%d (%d bytes) -> %s\n",
+			puid, req->knownHash, m_LocalAvatarHash,
+			GetDimensionForSize(req->size), GetDimensionForSize(req->size),
+			actualPacketSize, SendResultToString(res));
+	}
+	else
+	{
+		AVATAR_LOG("PacketReceived: unknown packetType=%u (size=%d) from '%s'\n", packetType, size, puid);
 	}
 }
