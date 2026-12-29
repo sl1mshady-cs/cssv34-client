@@ -61,6 +61,15 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# ---- install directories (перенесено выше EOS SDK и SDL2) ----
+option(AUTO_INSTALL_ON_BUILD "Automatically run install after every build" ON)
+set(GAME_INSTALL_DIR "${CMAKE_SOURCE_DIR}/../game" CACHE PATH "Папка игры, куда копировать bin и pdb")
+set(CMAKE_INSTALL_PREFIX "${GAME_INSTALL_DIR}" CACHE PATH "" FORCE)
+
+set(_GAME_BIN_DIR "bin")
+set(_GAME_ROOT_DIR ".")
+set(WAF_LIBDIR "${CMAKE_INSTALL_PREFIX}/bin")
+
 # ---- helper for conf.define('X', conf.env.CFLAGS / LINKFLAGS) in child wscripts ----
 # Joins the compile/link options that are active in the calling directory into one string.
 # kind: COMPILE_OPTIONS | LINK_OPTIONS, lang: C | CXX | ALL
@@ -763,6 +772,13 @@ if(WAF_DEST_OS MATCHES "^(linux|android|win32)$")
                     set(CMAKE_INSTALL_RPATH "$ORIGIN")
                     set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
                 endif()
+
+                if(EXISTS "${EOS_RUNTIME_FILE}")
+                    message(STATUS "[EOS] Installing runtime: ${EOS_RUNTIME_FILE}")
+                    install(FILES "${EOS_RUNTIME_FILE}" DESTINATION "${_GAME_BIN_DIR}")
+                else()
+                    message(WARNING "[EOS] Runtime not found: ${EOS_RUNTIME_FILE} — skipping install")
+                endif()
             else()
                 message(WARNING "[EOS] Library '${_eos_lib_name}' not found in ${EOS_LIBPATH}")
             endif()
@@ -772,9 +788,7 @@ if(WAF_DEST_OS MATCHES "^(linux|android|win32)$")
     endif()
 endif()
 
-#           EOS runtime   SDL2                     (       bld.install_files)
-set(WAF_LIBDIR "${CMAKE_INSTALL_PREFIX}/bin")
-
+# ---- SDL2 runtime install ----
 if(WIN32 OR ANDROID)
     if(WIN32)
         if(ARCH_X86)
@@ -788,7 +802,7 @@ if(WIN32 OR ANDROID)
     endif()
     if(EXISTS "${_sdl_rt}")
         message(STATUS "[SDL2] Installing runtime: ${_sdl_rt}")
-        install(FILES "${_sdl_rt}" DESTINATION "${WAF_LIBDIR}")
+        install(FILES "${_sdl_rt}" DESTINATION "${_GAME_BIN_DIR}")
     else()
         message(WARNING "[SDL2] Runtime not found: ${_sdl_rt} — skipping install")
     endif()
@@ -812,14 +826,6 @@ if(MSVC AND DISABLE_WARNS)
     string(REGEX REPLACE "/W[0-4]" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     add_compile_options(/w)
 endif()
-
-option(AUTO_INSTALL_ON_BUILD "Automatically run install after every build" ON)
-set(GAME_INSTALL_DIR "${CMAKE_SOURCE_DIR}/../game" CACHE PATH "Папка игры, куда копировать bin и pdb")
-set(CMAKE_INSTALL_PREFIX "${GAME_INSTALL_DIR}" CACHE PATH "" FORCE)
-
-# 2. Общие директории: и на Android, и на PC обычные библиотеки идут в bin
-set(_GAME_BIN_DIR "bin")
-set(_GAME_ROOT_DIR ".")
 
 function(add_library name)
     _add_library(${name} ${ARGN})
@@ -1027,4 +1033,3 @@ if(AUTO_INSTALL_ON_BUILD)
         endforeach()
     endforeach()
 endif()
-
