@@ -185,7 +185,7 @@ namespace AndroidUI
 		}
 		BaseClass::OnCommand( command );
 	}
-
+	//a
 	void CTouchCheckRow::UpdateVisual()
 	{
 		m_pBtnToggle->SetText(m_bChecked
