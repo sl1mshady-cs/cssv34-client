@@ -14,11 +14,16 @@
 // These provide access to the voice controls.
 typedef enum
 {
-	MicrophoneVolume=0,			// values 0-1.
-	OtherSpeakerScale,			// values 0-1. Scales how loud other players are.
+	MicrophoneVolume = 0,
+	OtherSpeakerScale,
 	MicBoost,
-	SpeakingVolume,				// values 0-1.  Current voice volume received through Voice Tweak mode
+	SpeakingVolume,
 
+	VoiceVADEnable,
+	VoiceVADThreshold,
+	VoiceVADActive,
+	VoiceEchoCancel,
+	VoiceVADTestOnly
 } VoiceTweakControl;
 
 

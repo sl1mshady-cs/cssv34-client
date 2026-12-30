@@ -844,14 +844,17 @@ CBasePanel::CBasePanel() : Panel(NULL, "BaseGameUIPanel")
 #endif
 	}
 
-	m_pGameMenuButtons.AddToTail( CreateMenuButton( this, "GameMenuButton", ModInfo().GetGameTitle() ) );
-	m_pGameMenuButtons.AddToTail( CreateMenuButton( this, "GameMenuButton2", ModInfo().GetGameTitle2() ) );
-#ifdef CS_BETA
-	if ( !ModInfo().NoCrosshair() ) // hack to not show the BETA for HL2 or HL1Port
+	if (CommandLine()->FindParm("-oldmainmenu"))
 	{
-		m_pGameMenuButtons.AddToTail( CreateMenuButton( this, "BetaButton", L"BETA" ) );
-	}
+		m_pGameMenuButtons.AddToTail(CreateMenuButton(this, "GameMenuButton", ModInfo().GetGameTitle()));
+		m_pGameMenuButtons.AddToTail(CreateMenuButton(this, "GameMenuButton2", ModInfo().GetGameTitle2()));
+#ifdef CS_BETA
+		if (!ModInfo().NoCrosshair()) // hack to not show the BETA for HL2 or HL1Port
+		{
+			m_pGameMenuButtons.AddToTail(CreateMenuButton(this, "BetaButton", L"BETA"));
+		}
 #endif // CS_BETA
+	}
 
 	m_pGameMenu = NULL;
 	m_pGameLogo = NULL;
@@ -870,7 +873,10 @@ CBasePanel::CBasePanel() : Panel(NULL, "BaseGameUIPanel")
 	}
 
 	CreateGameMenu();
-	CreateGameLogo();
+	if (CommandLine()->FindParm("-oldmainmenu"))
+	{
+		CreateGameLogo();
+	}
 
 	// Bonus maps menu blinks if something has been unlocked since the player last opened the menu
 	// This is saved as persistant data, and here is where we check for that

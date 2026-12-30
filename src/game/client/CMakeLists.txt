@@ -6,6 +6,32 @@
 add_library(client SHARED)
 
 target_sources(client PRIVATE
+    ../../common/steamid.cpp
+    ../../common/imageutils.cpp
+
+    androidui/androidui.cpp
+    androidui/androidui_drawers.cpp
+    androidui/androidui_controls.cpp
+    androidui/androidui_filebrowser.cpp
+
+    androidui/drawer_console.cpp
+    androidui/drawer_servers.cpp
+    androidui/drawer_options.cpp
+    androidui/drawer_create.cpp
+    
+    androidui/servers_lan_tab.cpp
+    androidui/servers_history_tab.cpp
+    androidui/servers_favorites_tab.cpp
+    androidui/servers_internet_tab.cpp
+    androidui/servers_base_tab.cpp
+    
+    androidui/options_client_tab.cpp
+    androidui/options_audio_tab.cpp
+    androidui/options_video_tab.cpp
+    androidui/options_voice_tab.cpp
+    androidui/options_mouse_tab.cpp
+    androidui/options_touch_tab.cpp
+
     in_touch.cpp
     replay/replaycamera.cpp
     replay/cdll_replay.cpp
@@ -1131,6 +1157,8 @@ target_link_libraries(client PRIVATE
     steam_api
     bitmap
     vtf
+    ${JPEG_LIBRARY}
+    ${PNG_LIBRARY}
     ${RT_LIBRARY}
     ${ZLIB_LIBRARY}
 )
@@ -1138,6 +1166,7 @@ target_link_libraries(client PRIVATE
 if(WIN32)
     target_link_libraries(client PRIVATE
         ${USER32_LIBRARY}
+        ${WS2_32_LIBRARY}
     )
 endif()
 

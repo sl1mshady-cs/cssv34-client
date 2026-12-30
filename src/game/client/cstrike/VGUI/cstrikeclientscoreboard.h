@@ -20,6 +20,12 @@
 
 const int cMaxScoreLines = 32;  // This value must be > 2
 
+struct EmbeddedChildBaseRect_t
+{
+	vgui::VPANEL panel;
+	vgui::VPANEL parent;
+	int x, y, w, h;
+};
 
 //-----------------------------------------------------------------------------
 // Purpose: Game ScoreBoard
@@ -30,7 +36,7 @@ private:
     DECLARE_CLASS_SIMPLE( CCSClientScoreBoardDialog, CClientScoreBoardDialog );
 
 public:
-    CCSClientScoreBoardDialog( IViewPort *pViewPort );
+    CCSClientScoreBoardDialog( IViewPort *pViewPort, bool bEmbedded = false);
     ~CCSClientScoreBoardDialog();
 
     virtual void Update();
@@ -46,6 +52,15 @@ public:
 
     // [tj] So we can do processing every frame
     virtual void OnThink();
+
+	virtual void OnCommand(const char* cmd);
+
+	virtual void PerformLayout() override;
+
+    void SetEmbeddedDashboardMode( bool bEmbedded );
+    void OnEmbeddedCommand( const char *command );
+
+	void RescaleEmbeddedLayout(int targetW, int targetH);
 
 protected:
 
@@ -110,7 +125,20 @@ protected:
 
 	static int PlayerSortFunction( PlayerScoreInfo* const* pPS1, PlayerScoreInfo* const* pPS2 );
 
+	void CacheEmbeddedBaseLayout();
 private:
+	bool m_bEmbeddedDashboard = false;
+	int m_nEmbeddedW = 0;
+	int m_nEmbeddedH = 0;
+	vgui::Button* m_pCTJoinBtn = nullptr;
+	vgui::Button* m_pTJoinBtn = nullptr;
+
+	CUtlVector<EmbeddedChildBaseRect_t> m_EmbeddedBaseRects;
+	int m_nBaseBgX = 0;
+	int m_nBaseBgY = 0;
+	int m_nBaseBgW = 600;
+	int m_nBaseBgH = 372;
+
     vgui::HFont					m_listItemFont;
     vgui::HFont                 m_listItemFontSmaller;
     vgui::HFont                 m_listItemFontSmallest;

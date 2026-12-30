@@ -112,6 +112,7 @@ public:
 
 	virtual	bool		EnableJoystickMode();
 
+	void ApplyTouchAimAssist(const QAngle& viewangles, CUserCmd* cmd, float& dx, float& dy);
 // Private Implementation
 private:
 	// Implementation specific initialization

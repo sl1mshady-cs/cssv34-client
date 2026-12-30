@@ -6,6 +6,7 @@
 #include <tier1/convar.h>
 #include <filesystem.h>
 #include <cstring>
+#include <cmath>
 #include <algorithm>
 #include "../../callback_system.h"
 #include "../../steamclient.h"
@@ -44,6 +45,16 @@ static const char* SendResultToString(ESendResult res)
 	}
 }
 
+static EAvatarSize ChooseBestRequestSize()
+{
+	constexpr int headerSize = offsetof(Packet_AvatarImageResponse, data);
+	constexpr int bytes184 = 184 * 184 * 4;
+	if (headerSize + bytes184 <= AVATAR_MAXSIZE)
+		return EAvatarSize::AvatarSize184x184;
+
+	return EAvatarSize::AvatarSize64x64;
+}
+
 int CEOSAvatarImage::GetDimensionForSize(EAvatarSize size)
 {
 	switch (size)
@@ -65,7 +76,7 @@ void CEOSAvatarImage::Initialize()
 	m_LocalAvatarHash = 0;
 
 	receiver.AddReceiveHandler(this);
-	AVATAR_LOG("Initialized on P2P channel %d\n", AVATAR_P2P_CHANNEL);
+	AVATAR_LOG("Initialized on P2P channel %d (AVATAR_MAXSIZE=%d)\n", AVATAR_P2P_CHANNEL, AVATAR_MAXSIZE);
 }
 
 void CEOSAvatarImage::Shutdown()
@@ -154,7 +165,8 @@ bool CEOSAvatarImage::Request(const char* puid)
 	UserAvatars& userEntry = m_UserMap[puid];
 	double now = Plat_FloatTime();
 
-	bool missing = !IsAvatarAvailable(puid, EAvatarSize::AvatarSize64x64);
+	EAvatarSize reqSize = ChooseBestRequestSize();
+	bool missing = !IsAvatarAvailable(puid, reqSize);
 
 	if (missing && (now - userEntry.lastRequestTime[0] >= AVATAR_REQUEST_COOLDOWN))
 	{
@@ -162,12 +174,13 @@ bool CEOSAvatarImage::Request(const char* puid)
 
 		Packet_AvatarImageRequest req;
 		req.type = PACKET_AVATARIMAGEREQUEST_ID;
-		req.size = EAvatarSize::AvatarSize64x64;
+		req.size = reqSize;
 		req.knownHash = userEntry.cachedHash;
 
 		ESendResult res = eosnet.SendP2PPacket(puid, (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL, true);
-		AVATAR_LOG("Request() -> PUID='%s', size=64x64, knownHash=0x%08X, result=%s\n",
-			puid, req.knownHash, SendResultToString(res));
+		AVATAR_LOG("Request() -> PUID='%s', size=%dx%d, knownHash=0x%08X, result=%s\n",
+			puid, GetDimensionForSize(reqSize), GetDimensionForSize(reqSize),
+			req.knownHash, SendResultToString(res));
 	}
 
 	if (!missing && userEntry.nextRefreshTime == 0.0)
@@ -184,13 +197,14 @@ void CEOSAvatarImage::Tick()
 		return;
 
 	const double now = Plat_FloatTime();
+	const EAvatarSize reqSize = ChooseBestRequestSize();
 
 	for (auto& kv : m_UserMap)
 	{
 		const std::string& puid = kv.first;
 		UserAvatars& userEntry = kv.second;
 
-		bool loaded = IsAvatarAvailable(puid.c_str(), EAvatarSize::AvatarSize64x64);
+		bool loaded = IsAvatarAvailable(puid.c_str(), reqSize);
 
 		if (!loaded)
 		{
@@ -200,12 +214,13 @@ void CEOSAvatarImage::Tick()
 
 				Packet_AvatarImageRequest req;
 				req.type = PACKET_AVATARIMAGEREQUEST_ID;
-				req.size = EAvatarSize::AvatarSize64x64;
+				req.size = reqSize;
 				req.knownHash = userEntry.cachedHash;
 
 				ESendResult res = eosnet.SendP2PPacket(puid.c_str(), (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL, true);
-				AVATAR_LOG("Tick() retry missing -> PUID='%s', knownHash=0x%08X, result=%s\n",
-					puid.c_str(), req.knownHash, SendResultToString(res));
+				AVATAR_LOG("Tick() retry missing -> PUID='%s', size=%dx%d, knownHash=0x%08X, result=%s\n",
+					puid.c_str(), GetDimensionForSize(reqSize), GetDimensionForSize(reqSize),
+					req.knownHash, SendResultToString(res));
 			}
 		}
 		else if (now >= userEntry.nextRefreshTime)
@@ -215,12 +230,13 @@ void CEOSAvatarImage::Tick()
 
 			Packet_AvatarImageRequest req;
 			req.type = PACKET_AVATARIMAGEREQUEST_ID;
-			req.size = EAvatarSize::AvatarSize64x64;
+			req.size = reqSize;
 			req.knownHash = userEntry.cachedHash;
 
 			ESendResult res = eosnet.SendP2PPacket(puid.c_str(), (const char*)&req, sizeof(req), AVATAR_P2P_CHANNEL, true);
-			AVATAR_LOG("Tick() periodic refresh -> PUID='%s', knownHash=0x%08X, result=%s\n",
-				puid.c_str(), req.knownHash, SendResultToString(res));
+			AVATAR_LOG("Tick() periodic refresh -> PUID='%s', size=%dx%d, knownHash=0x%08X, result=%s\n",
+				puid.c_str(), GetDimensionForSize(reqSize), GetDimensionForSize(reqSize),
+				req.knownHash, SendResultToString(res));
 		}
 	}
 }
@@ -230,14 +246,14 @@ int CEOSAvatarImage::GetAvatar(EAvatarSize size, const char* puid)
 	if (!puid || !puid[0])
 		return 0;
 
-	if (strcmp(eosnet.GetLocalPUID().c_str(), puid) == 0)
-	{
-		return m_LocalAvatars[(int)size];
-	}
-
 	int idx = (int)size;
 	if (idx < 0 || idx >= (int)EAvatarSize::AvatarSizeCount)
 		return 0;
+
+	if (strcmp(eosnet.GetLocalPUID().c_str(), puid) == 0)
+	{
+		return m_LocalAvatars[idx];
+	}
 
 	auto it = m_UserMap.find(puid);
 	if (it == m_UserMap.end())
@@ -246,7 +262,7 @@ int CEOSAvatarImage::GetAvatar(EAvatarSize size, const char* puid)
 	return it->second.handles[idx];
 }
 
-void CEOSAvatarImage::ResizeRGBA(const uint8* src, int srcW, int srcH, uint8* dst, int dstW, int dstH)
+static void BilinearResizePass(const uint8* src, int srcW, int srcH, uint8* dst, int dstW, int dstH)
 {
 	for (int y = 0; y < dstH; ++y)
 	{
@@ -278,6 +294,43 @@ void CEOSAvatarImage::ResizeRGBA(const uint8* src, int srcW, int srcH, uint8* ds
 	}
 }
 
+void CEOSAvatarImage::ResizeRGBA(const uint8* src, int srcW, int srcH, uint8* dst, int dstW, int dstH)
+{
+	if (!src || !dst || srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0)
+		return;
+
+	if (srcW == dstW && srcH == dstH)
+	{
+		memcpy(dst, src, dstW * dstH * 4);
+		return;
+	}
+
+	// Ступенчатое уменьшение 2x для устранения алиасинга при сжатии больших изображений
+	std::vector<uint8> stepBufA;
+	std::vector<uint8> stepBufB;
+	const uint8* curPtr = src;
+	int curW = srcW;
+	int curH = srcH;
+	bool useA = true;
+
+	while (curW > dstW * 2 || curH > dstH * 2)
+	{
+		int nextW = MAX(dstW, curW / 2);
+		int nextH = MAX(dstH, curH / 2);
+
+		std::vector<uint8>& nextBuf = useA ? stepBufA : stepBufB;
+		nextBuf.resize(nextW * nextH * 4);
+		BilinearResizePass(curPtr, curW, curH, nextBuf.data(), nextW, nextH);
+
+		curPtr = nextBuf.data();
+		curW = nextW;
+		curH = nextH;
+		useA = !useA;
+	}
+
+	BilinearResizePass(curPtr, curW, curH, dst, dstW, dstH);
+}
+
 int CEOSAvatarImage::SetLocalAvatarFromFile(const char* file)
 {
 	if (!file || !file[0])
@@ -307,9 +360,9 @@ int CEOSAvatarImage::SetLocalAvatarFromFile(const char* file)
 		file, width, height, channels, m_LocalAvatarHash);
 
 	const EAvatarSize sizes[] = {
-		EAvatarSize::AvatarSize32x32,
+		EAvatarSize::AvatarSize184x184,
 		EAvatarSize::AvatarSize64x64,
-		EAvatarSize::AvatarSize184x184
+		EAvatarSize::AvatarSize32x32
 	};
 
 	std::vector<uint8> resizedBuf;
@@ -328,7 +381,18 @@ int CEOSAvatarImage::SetLocalAvatarFromFile(const char* file)
 			ResizeRGBA(pixels, width, height, resizedBuf.data(), targetDim, targetDim);
 		}
 
-		m_LocalAvatars[(int)sz] = StoreAvatarData(sz, resizedBuf.data(), targetBytes);
+		int existing = m_LocalAvatars[(int)sz];
+		if (existing > 0 && existing < (int)m_Avatars.size())
+		{
+			m_Avatars[existing].width = targetDim;
+			m_Avatars[existing].height = targetDim;
+			m_Avatars[existing].rgba = resizedBuf;
+			AVATAR_LOG("Updated local avatar %dx%d -> handle=%d\n", targetDim, targetDim, existing);
+		}
+		else
+		{
+			m_LocalAvatars[(int)sz] = StoreAvatarData(sz, resizedBuf.data(), targetBytes);
+		}
 	}
 
 	stbi_image_free(pixels);
@@ -371,6 +435,10 @@ void CEOSAvatarImage::GetAvatarRGBA(int iAvatar, char* dest, int destbuffersize)
 	if (copyBytes > 0)
 	{
 		memcpy(dest, rgba.data(), copyBytes);
+	}
+	if (copyBytes < destbuffersize)
+	{
+		memset(dest + copyBytes, 0, destbuffersize - copyBytes);
 	}
 }
 
@@ -426,9 +494,9 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 		}
 
 		const EAvatarSize sizes[] = {
-			EAvatarSize::AvatarSize32x32,
+			EAvatarSize::AvatarSize184x184,
 			EAvatarSize::AvatarSize64x64,
-			EAvatarSize::AvatarSize184x184
+			EAvatarSize::AvatarSize32x32
 		};
 
 		std::vector<uint8> resizedBuf;
@@ -438,17 +506,27 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 		{
 			int targetDim = GetDimensionForSize(sz);
 			int targetBytes = targetDim * targetDim * 4;
+			int existing = userEntry.handles[(int)sz];
 			int handle = 0;
 
-			if (targetDim == srcDim)
-			{
-				handle = StoreAvatarData(sz, resp->data, sizeBytes);
-			}
-			else
+			const uint8* srcPtr = resp->data;
+			if (targetDim != srcDim)
 			{
 				resizedBuf.resize(targetBytes);
 				ResizeRGBA(resp->data, srcDim, srcDim, resizedBuf.data(), targetDim, targetDim);
-				handle = StoreAvatarData(sz, resizedBuf.data(), targetBytes);
+				srcPtr = resizedBuf.data();
+			}
+
+			if (existing > 0 && existing < (int)m_Avatars.size())
+			{
+				m_Avatars[existing].width = targetDim;
+				m_Avatars[existing].height = targetDim;
+				m_Avatars[existing].rgba.assign(srcPtr, srcPtr + targetBytes);
+				handle = existing;
+			}
+			else
+			{
+				handle = StoreAvatarData(sz, srcPtr, targetBytes);
 			}
 
 			if (handle > 0)
@@ -480,11 +558,12 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 			return;
 		}
 
+		EAvatarSize sendSize = req->size;
 		int localHandle = m_LocalAvatars[idx];
 		if (localHandle <= 0 || localHandle >= (int)m_Avatars.size())
 		{
 			AVATAR_LOG("PacketReceived REQUEST from '%s' (size=%d): local avatar not loaded yet (handle=%d)\n",
-				puid, GetDimensionForSize(req->size), localHandle);
+				puid, GetDimensionForSize(sendSize), localHandle);
 			return;
 		}
 
@@ -492,7 +571,7 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 		{
 			Packet_AvatarImageUnchanged unch;
 			unch.type = PACKET_AVATARIMAGEUNCHANGED_ID;
-			unch.size = req->size;
+			unch.size = sendSize;
 			unch.avatarHash = m_LocalAvatarHash;
 
 			ESendResult res = eosnet.SendP2PPacket(puid, (const char*)&unch, sizeof(unch), AVATAR_P2P_CHANNEL, true);
@@ -501,28 +580,35 @@ void CEOSAvatarImage::PacketReceived(const char* data, int size, const char* pui
 			return;
 		}
 
-		const auto& localRgba = m_Avatars[localHandle].rgba;
-		if (localRgba.empty() || (int)localRgba.size() > AVATAR_MAXSIZE)
+		constexpr int headerSize = offsetof(Packet_AvatarImageResponse, data);
+		if (headerSize + (int)m_Avatars[localHandle].rgba.size() > AVATAR_MAXSIZE && sendSize == EAvatarSize::AvatarSize184x184)
 		{
-			AVATAR_LOG("PacketReceived REQUEST from '%s': invalid localRgba size=%zu (max=%d)\n",
-				puid, localRgba.size(), AVATAR_MAXSIZE);
-			return;
+			sendSize = EAvatarSize::AvatarSize64x64;
+			localHandle = m_LocalAvatars[(int)sendSize];
+			if (localHandle <= 0 || localHandle >= (int)m_Avatars.size())
+				return;
 		}
 
-		constexpr int headerSize = offsetof(Packet_AvatarImageResponse, data);
+		const auto& localRgba = m_Avatars[localHandle].rgba;
 		const int actualPacketSize = headerSize + (int)localRgba.size();
+		if (localRgba.empty() || actualPacketSize > AVATAR_MAXSIZE)
+		{
+			AVATAR_LOG("PacketReceived REQUEST from '%s': invalid packet size=%d (max=%d)\n",
+				puid, actualPacketSize, AVATAR_MAXSIZE);
+			return;
+		}
 
 		std::vector<uint8> packetBuf(actualPacketSize);
 		auto* resp = reinterpret_cast<Packet_AvatarImageResponse*>(packetBuf.data());
 		resp->type = PACKET_AVATARIMAGERESPONSE_ID;
-		resp->size = req->size;
+		resp->size = sendSize;
 		resp->avatarHash = m_LocalAvatarHash;
 		memcpy(resp->data, localRgba.data(), localRgba.size());
 
 		ESendResult res = eosnet.SendP2PPacket(puid, (const char*)packetBuf.data(), actualPacketSize, AVATAR_P2P_CHANNEL, true);
 		AVATAR_LOG("PacketReceived REQUEST from '%s' (knownHash=0x%08X != 0x%08X): sent RESPONSE %dx%d (%d bytes) -> %s\n",
 			puid, req->knownHash, m_LocalAvatarHash,
-			GetDimensionForSize(req->size), GetDimensionForSize(req->size),
+			GetDimensionForSize(sendSize), GetDimensionForSize(sendSize),
 			actualPacketSize, SendResultToString(res));
 	}
 	else

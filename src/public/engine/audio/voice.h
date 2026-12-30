@@ -104,7 +104,7 @@ bool Voice_RecordStop();
 //! Set bFinal to true on the last call to this (it will flush out any stored voice data).
 int Voice_GetCompressedData(char *pchData, int nCount, bool bFinal);
 
-
+void Voice_FeedSpeakerOutput(const short* pSamples, int nSamples, int sampleRate);
 
 //! Pass incoming data from the server into here.
 //! The data should have been compressed and gotten through a Voice_GetCompressedData call.

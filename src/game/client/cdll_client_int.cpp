@@ -124,6 +124,7 @@
 #include "sourcevr/isourcevirtualreality.h"
 #include "client_virtualreality.h"
 #include "mumble.h"
+#include "androidui/androidui.h"
 // NVNT includes
 #include "hud_macros.h"
 #include "haptics/ihaptics.h"
@@ -1097,7 +1098,11 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	HookHapticMessages(); // Always hook the messages
 #endif
 
-	//hudmgr.Init();
+	if (!CommandLine()->FindParm("-oldmainmenu"))
+	{
+		AndroidUI::Init();
+	}
+
 	return true;
 }
 
@@ -1172,7 +1177,10 @@ void CHLClient::PostInit()
 //-----------------------------------------------------------------------------
 void CHLClient::Shutdown( void )
 {
-	//hudmgr.Shutdown();
+	if (!CommandLine()->FindParm("-oldmainmenu"))
+	{
+		AndroidUI::Shutdown();
+	}
 
     if (g_pAchievementsAndStatsInterface)
     {

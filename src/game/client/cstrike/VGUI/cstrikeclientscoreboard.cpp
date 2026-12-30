@@ -21,6 +21,8 @@
 #include <vgui/ILocalize.h>
 #include <vgui/ISurface.h>
 #include <vgui/IVGui.h>
+#include <vgui_controls/Button.h>
+
 #include <vgui_controls/SectionedListPanel.h>
 #include <vgui_controls/ScalableImagePanel.h>
 #include "VGuiMatSurface/IMatSystemSurface.h"
@@ -74,14 +76,81 @@ extern ConVar mp_winlimit;
 extern ConVar mp_maxrounds;
 extern ConVar mp_timelimit;
 
+class CScoreboardTeamJoinOverlay : public vgui::Button
+{
+	DECLARE_CLASS_SIMPLE(CScoreboardTeamJoinOverlay, vgui::Button);
+
+public:
+	CScoreboardTeamJoinOverlay(vgui::Panel* parent, const char* name, const char* cmd)
+		: BaseClass(parent, name, L"")
+	{
+		SetCommand(cmd);
+		SetPaintBackgroundEnabled(false);
+		SetPaintBorderEnabled(false);
+		SetMouseInputEnabled(true);
+	}
+
+	void Paint() override
+	{
+		if (IsArmed() || IsDepressed())
+		{
+			int w, h;
+			GetSize(w, h);
+			vgui::surface()->DrawSetColor(255, 255, 255, IsDepressed() ? 35 : 18);
+			vgui::surface()->DrawFilledRect(0, 0, w, h);
+			vgui::surface()->DrawSetColor(120, 185, 255, 80);
+			vgui::surface()->DrawOutlinedRect(0, 0, w, h);
+		}
+	}
+};
+
+
+static HFont PickBestFontForHeight(IScheme* pScheme, int targetH, bool bBoldHeader)
+{
+	const char* arrHeaderFonts[] = {
+		"ScoreboardTeamScore", // самый крупный
+		"ScoreboardTeamName",
+		"ScoreboardHeader",
+		"Trebuchet24",
+		"Trebuchet18",
+		"DefaultLarge",
+		"Default"
+	};
+
+	const char* arrBodyFonts[] = {
+		"ScoreboardHeader",
+		"ScoreboardBody_1",
+		"ScoreboardBody_2",
+		"ScoreboardBody_3",
+		"DefaultSmall"
+	};
+
+	const char** arr = bBoldHeader ? arrHeaderFonts : arrBodyFonts;
+	int count = bBoldHeader ? ARRAYSIZE(arrHeaderFonts) : ARRAYSIZE(arrBodyFonts);
+
+	for (int i = 0; i < count; ++i)
+	{
+		HFont hFont = pScheme->GetFont(arr[i], true);
+		if (hFont == INVALID_FONT)
+			continue;
+
+		int fontTall = surface()->GetFontTall(hFont);
+		if (fontTall <= targetH)
+			return hFont;
+	}
+
+	return pScheme->GetFont("DefaultSmall", true);
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CCSClientScoreBoardDialog::CCSClientScoreBoardDialog( IViewPort *pViewPort ) : CClientScoreBoardDialog( pViewPort ),
+CCSClientScoreBoardDialog::CCSClientScoreBoardDialog( IViewPort *pViewPort, bool bEmbedded ) : CClientScoreBoardDialog( pViewPort ),
 	m_DeadPlayerDataColor( 125, 125, 125, 125 ),
 	m_PlayerDataBgColor( 0, 0, 0, 0 ),
-	m_DeadPlayerClanColor( 125, 125, 125, 125 )
+	m_DeadPlayerClanColor( 125, 125, 125, 125 ),
+	m_bEmbeddedDashboard( bEmbedded )
 {
 	m_teamDisplayT.playerDataColor = Color( 240, 90, 90, 255 );
 	m_teamDisplayT.playerClanColor = Color( 240, 90, 90, 255 );
@@ -115,8 +184,11 @@ CCSClientScoreBoardDialog::CCSClientScoreBoardDialog( IViewPort *pViewPort ) : C
     SetPaintBorderEnabled(false);
     SetScheme( "ClientScheme" );
 
-	// [pfreese] Make the scoreboard a popup so it renders over the chat interface (which is also a popup). Hacky.
-	MakePopup();
+	if (!m_bEmbeddedDashboard)
+	{
+		// [pfreese] Make the scoreboard a popup so it renders over the chat interface (which is also a popup). Hacky.
+		MakePopup();
+	}
 	
     m_listItemFont = NULL;
 
@@ -212,65 +284,314 @@ const wchar_t *LocalizeFindSafe( const char *pTokenName )
 	return pStr ? pStr : L"\0";
 }
 
+
+void CCSClientScoreBoardDialog::SetEmbeddedDashboardMode(bool bEmbedded)
+{
+	m_bEmbeddedDashboard = bEmbedded;
+	if (bEmbedded)
+	{
+		SetProportional(true);
+		SetKeyBoardInputEnabled(false);
+		SetMouseInputEnabled(true);
+		SetPaintBackgroundEnabled(false);
+
+		if (!m_pCTJoinBtn)
+		{
+			m_pCTJoinBtn = new CScoreboardTeamJoinOverlay(this, "CTJoinOverlayBtn", "JoinCT");
+			m_pCTJoinBtn->AddActionSignalTarget(this);
+		}
+		if (!m_pTJoinBtn)
+		{
+			m_pTJoinBtn = new CScoreboardTeamJoinOverlay(this, "TJoinOverlayBtn", "JoinT");
+			m_pTJoinBtn->AddActionSignalTarget(this);
+		}
+	}
+}
+
+
+void CCSClientScoreBoardDialog::RescaleEmbeddedLayout(int targetW, int targetH)
+{
+	if (!m_bEmbeddedDashboard || targetW <= 0 || targetH <= 0)
+		return;
+
+	m_nEmbeddedW = targetW;
+	m_nEmbeddedH = targetH;
+
+	if (m_EmbeddedBaseRects.Count() == 0)
+	{
+		CacheEmbeddedBaseLayout();
+	}
+
+	SetSize(targetW, targetH);
+
+	float scaleX = (float)targetW / (float)m_nBaseBgW;
+	float scaleY = (float)targetH / (float)m_nBaseBgH;
+
+	for (int i = 0; i < m_EmbeddedBaseRects.Count(); ++i)
+	{
+		const EmbeddedChildBaseRect_t& rc = m_EmbeddedBaseRects[i];
+		Panel* pChild = ipanel()->GetPanel(rc.panel, GetControlsModuleName());
+		if (!pChild)
+			continue;
+
+		bool bIsRootChild = (rc.parent == GetVPanel());
+		int baseX = bIsRootChild ? (rc.x - m_nBaseBgX) : rc.x;
+		int baseY = bIsRootChild ? (rc.y - m_nBaseBgY) : rc.y;
+
+		int nx = RoundFloatToInt(baseX * scaleX);
+		int ny = RoundFloatToInt(baseY * scaleY);
+		int nw = RoundFloatToInt(rc.w * scaleX);
+		int nh = RoundFloatToInt(rc.h * scaleY);
+		pChild->SetBounds(nx, ny, nw, nh);
+
+		Label* pLbl = dynamic_cast<Label*>(pChild);
+		if (pLbl)
+		{
+			IScheme* pScheme = scheme()->GetIScheme(GetScheme());
+			if (pScheme)
+			{
+				const char* szName = pLbl->GetName();
+				const char* szFont = nullptr;
+
+				if (szName)
+				{
+					// 1. Крупные цифры счёта команд ("1" и "0")
+					if (!Q_stricmp(szName, "CTTeamScore") || !Q_stricmp(szName, "TTeamScore") ||
+						!Q_stricmp(szName, "CTScore") || !Q_stricmp(szName, "TScore"))
+					{
+						szFont = "ScoreboardTeamScore";
+					}
+					// 2. Названия команд ("Спецназ" и "Террористы")
+					else if (!Q_stricmp(szName, "CTLabel") || !Q_stricmp(szName, "TLabel"))
+					{
+						szFont = "ScoreboardTeamName";
+					}
+					// 3. Счётчики живых игроков ("12 / 16 Живых игроков")
+					else if (!Q_stricmp(szName, "CTAlive") || !Q_stricmp(szName, "TAlive") ||
+						!Q_stricmp(szName, "CTPlayerCount") || !Q_stricmp(szName, "TPlayerCount"))
+					{
+						szFont = "ScoreboardHeader";
+					}
+				}
+
+				if (szFont)
+				{
+					HFont hFont = pScheme->GetFont(szFont, true);
+					if (hFont != INVALID_FONT)
+					{
+						pLbl->SetFont(hFont);
+						// Автоматически расширяем рамку Label, если текст (например, "Живых игроков") шире nw
+						pLbl->SizeToContents();
+					}
+				}
+			}
+		}
+
+	}
+
+	SetupTeamDisplay(m_teamDisplayCT, "CT");
+	SetupTeamDisplay(m_teamDisplayT, "T");
+
+	UpdatePlayerList();
+	UpdateMvpElements();
+
+	auto UpdateTeamJoinOverlay = [this](
+		vgui::Button* pJoinBtn,
+		const TeamDisplayInfo& teamDisplay,
+		const char* szAreaName,
+		const char* szHeaderName,
+		const char* szFallbackAvatarName)
+		{
+			if (!pJoinBtn)
+				return;
+
+			Panel* pArea = FindChildByName(szAreaName);
+			if (!pArea)
+				return;
+
+			int areaX, areaY, areaW, areaH;
+			pArea->GetBounds(areaX, areaY, areaW, areaH);
+
+			int leftX = areaX;
+			if (teamDisplay.playerDisplay[0].pAvatar)
+			{
+				int ax, ay, aw, ah;
+				teamDisplay.playerDisplay[0].pAvatar->GetBounds(ax, ay, aw, ah);
+				leftX = ax;
+			}
+			else if (Panel* pAvatar0 = FindChildByName(szFallbackAvatarName))
+			{
+				int ax, ay, aw, ah;
+				pAvatar0->GetBounds(ax, ay, aw, ah);
+				leftX = ax;
+			}
+			else if (teamDisplay.scoreAreaMinX != INT_MAX)
+			{
+				leftX = teamDisplay.scoreAreaMinX;
+			}
+
+			int rightX = areaX + areaW;
+			if (teamDisplay.playerDisplay[0].pSelect)
+			{
+				int sx, sy, sw, sh;
+				teamDisplay.playerDisplay[0].pSelect->GetBounds(sx, sy, sw, sh);
+				if (sw > 0)
+				{
+					rightX = sx + sw;
+				}
+			}
+			else if (teamDisplay.scoreAreaMaxX != INT_MIN)
+			{
+				const int selectMargin = scheme()->GetProportionalScaledValueEx(GetScheme(), 1);
+				rightX = teamDisplay.scoreAreaMaxX + selectMargin;
+			}
+
+			int topY = areaY;
+			int bottomY = areaY + areaH;
+			if (Panel* pHeader = FindChildByName(szHeaderName))
+			{
+				int hx, hy, hw, hh;
+				pHeader->GetBounds(hx, hy, hw, hh);
+				if (hy < topY)
+					topY = hy;
+			}
+
+			int finalW = max(1, rightX - leftX);
+			int finalH = max(1, bottomY - topY);
+
+			pJoinBtn->SetBounds(leftX, topY, finalW, finalH);
+			pJoinBtn->MoveToFront();
+		};
+
+	UpdateTeamJoinOverlay(m_pCTJoinBtn, m_teamDisplayCT, "CTPlayerArea", "CTLabel", "CTPlayerAvatar0");
+	UpdateTeamJoinOverlay(m_pTJoinBtn, m_teamDisplayT, "TPlayerArea", "TLabel", "TPlayerAvatar0");
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Apply scheme settings
 //-----------------------------------------------------------------------------
-void CCSClientScoreBoardDialog::ApplySchemeSettings( vgui::IScheme *pScheme )
+void CCSClientScoreBoardDialog::ApplySchemeSettings(vgui::IScheme* pScheme)
 {
-    BaseClass::ApplySchemeSettings( pScheme );
+	BaseClass::ApplySchemeSettings(pScheme);
 
-	//
-	// [smessick] Note: ApplySchemeSettings is called multiple times for the scoreboard.
-	// Therefore, we must make sure to delete previously allocated items.
-	//
+	if (!m_bEmbeddedDashboard)
+	{
+		LoadControlSettings("Resource/UI/scoreboard.res");
+	}
+	else
+	{
+		CacheEmbeddedBaseLayout();
+		RescaleEmbeddedLayout(m_nEmbeddedW, m_nEmbeddedH);
+	}
 
-    LoadControlSettings( "Resource/UI/scoreboard.res" );
+	bool bProportionalFonts = m_bEmbeddedDashboard ? true : IsProportional();
+	m_listItemFont = pScheme->GetFont("ScoreboardBody_1", bProportionalFonts);
+	m_listItemFontSmaller = pScheme->GetFont("ScoreboardBody_2", bProportionalFonts);
+	m_listItemFontSmallest = pScheme->GetFont("ScoreboardBody_3", bProportionalFonts);
+	m_MVPFont = pScheme->GetFont("ScoreboardMVP", bProportionalFonts);
 
-    //Just used for a background alpha value.  50% opacity
-    m_listItemFont = pScheme->GetFont( "ScoreboardBody_1", IsProportional() );
-    m_listItemFontSmaller = pScheme->GetFont( "ScoreboardBody_2", IsProportional() );
-    m_listItemFontSmallest = pScheme->GetFont( "ScoreboardBody_3", IsProportional() );
-	m_MVPFont = pScheme->GetFont( "ScoreboardMVP", IsProportional() );
+	SetBgColor(Color(0, 0, 0, 0));
+	SetBorder(pScheme->GetBorder("BaseBorder"));
 
-    SetBgColor( Color( 0, 0, 0, 0 ) );
-    SetBorder( pScheme->GetBorder( "BaseBorder" ) );
+	if (m_pPlayerList)
+		m_pPlayerList->SetVisible(false);
 
-    // turn off the default player list since we have our own
-    if ( m_pPlayerList )
-    {
-        m_pPlayerList->SetVisible( false );
-    }
-
-	// Set the player colors from the convars.
 	UpdatePlayerColors();
+	m_MVPXOffset = scheme()->GetProportionalScaledValueEx(GetScheme(), 2);
 
-	m_MVPXOffset = scheme()->GetProportionalScaledValueEx( GetScheme(), 2 );
+	if (m_pServerName[0] == L'\0' && g_pClientMode && g_pClientMode->GetServerName() != NULL)
+		V_wcsncpy(m_pServerName, g_pClientMode->GetServerName(), sizeof(m_pServerName));
 
-	SetupTeamDisplay( m_teamDisplayCT, "CT" );
-	SetupTeamDisplay( m_teamDisplayT, "T" );
+	if (m_pStatsEnabled[0] == L'\0')
+		V_wcsncpy(m_pStatsEnabled, LocalizeFindSafe("#Cstrike_Scoreboard_StatsEnabled"), sizeof(m_pStatsEnabled));
 
-	// Set the server name (in the case of a resolution change).
-	if ( m_pServerName[0] == L'\0' &&
-		 g_pClientMode->GetServerName() != NULL )
+	if (m_pStatsDisabled[0] == L'\0')
+		V_wcsncpy(m_pStatsDisabled, LocalizeFindSafe("#Cstrike_Scoreboard_StatsDisabled"), sizeof(m_pStatsDisabled));
+
+	if (m_bEmbeddedDashboard)
 	{
-		V_wcsncpy( m_pServerName, g_pClientMode->GetServerName(), sizeof( m_pServerName ) );
+		SetVisible(true);
+		int w, h;
+		GetSize(w, h);
+		if (w > 0 && h > 0)
+			RescaleEmbeddedLayout(w, h);
 	}
-
-	// Cache the stats enabled string.
-	if ( m_pStatsEnabled[0] == L'\0' )
+	else
 	{
-		V_wcsncpy( m_pStatsEnabled, LocalizeFindSafe( "#Cstrike_Scoreboard_StatsEnabled" ), sizeof( m_pStatsEnabled ) );
+		SetupTeamDisplay(m_teamDisplayCT, "CT");
+		SetupTeamDisplay(m_teamDisplayT, "T");
+		SetVisible(false);
 	}
-
-	// Cache the stats disabled string.
-	if ( m_pStatsDisabled[0] == L'\0' )
-	{
-		V_wcsncpy( m_pStatsDisabled, LocalizeFindSafe( "#Cstrike_Scoreboard_StatsDisabled" ), sizeof( m_pStatsDisabled ) );
-	}
- 
-    SetVisible( false );
 }
 
+static void CollectChildRectsRecursive(
+	Panel* pParent,
+	Panel* pIgnore1,
+	Panel* pIgnore2,
+	CUtlVector<EmbeddedChildBaseRect_t>& outRects)
+{
+	if (!pParent)
+		return;
+
+	for (int i = 0; i < pParent->GetChildCount(); ++i)
+	{
+		Panel* pChild = pParent->GetChild(i);
+		if (!pChild || pChild == pIgnore1 || pChild == pIgnore2)
+			continue;
+
+		const char* name = pChild->GetName();
+		if (name && name[0] == '_')
+			continue;
+
+		EmbeddedChildBaseRect_t rc;
+		rc.panel = pChild->GetVPanel();
+		rc.parent = pParent->GetVPanel();
+		pChild->GetBounds(rc.x, rc.y, rc.w, rc.h);
+		outRects.AddToTail(rc);
+
+		CollectChildRectsRecursive(pChild, pIgnore1, pIgnore2, outRects);
+	}
+}
+
+void CCSClientScoreBoardDialog::CacheEmbeddedBaseLayout()
+{
+	m_EmbeddedBaseRects.Purge();
+
+	SetProportional(true);
+	SetSize(640, 480);
+	LoadControlSettings("Resource/UI/scoreboard.res");
+
+	Panel* pBg = FindChildByName("ScoreboardBackground");
+	if (pBg)
+	{
+		pBg->GetBounds(m_nBaseBgX, m_nBaseBgY, m_nBaseBgW, m_nBaseBgH);
+	}
+	if (m_nBaseBgW <= 0) m_nBaseBgW = 600;
+	if (m_nBaseBgH <= 0) m_nBaseBgH = 372;
+
+	CollectChildRectsRecursive(this, m_pCTJoinBtn, m_pTJoinBtn, m_EmbeddedBaseRects);
+}
+
+void CCSClientScoreBoardDialog::PerformLayout()
+{
+	BaseClass::PerformLayout();
+
+	if (m_bEmbeddedDashboard)
+	{
+		int w, h;
+		GetSize(w, h);
+		if (w > 0 && h > 0)
+		{
+			RescaleEmbeddedLayout(w, h);
+		}
+	}
+}
+
+void CCSClientScoreBoardDialog::OnCommand(const char* cmd)
+{
+	if (strcmp(cmd, "JoinT") == 0) { engine->ClientCmd_Unrestricted("jointeam 2; gameui_hide\n"); }
+	else if (strcmp(cmd, "JoinCT") == 0) { engine->ClientCmd_Unrestricted("jointeam 3; gameui_hide\n"); }
+}
 
 void CCSClientScoreBoardDialog::SetupTeamDisplay( TeamDisplayInfo& teamDisplay, const char* szTeamPrefix )
 {

@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "androidui/androidui.h"
 #include "hud_basechat.h"
 
 #include <vgui/IScheme.h>
@@ -228,6 +229,14 @@ CBaseHudChatLine::~CBaseHudChatLine()
 void CBaseHudChatLine::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
 	BaseClass::ApplySchemeSettings(pScheme);
+
+	if (AndroidUI::NeedsAndroidUI())
+	{
+		SetPaintBackgroundEnabled(false);
+		SetPaintBorderEnabled(false);
+		SetVisible(false);
+		return;
+	}
 
 	m_hFont = pScheme->GetFont( "Default" );
 
@@ -1088,9 +1097,25 @@ int CBaseHudChat::GetChatInputOffset( void )
 // Purpose: Do respositioning here to avoid latency due to repositioning of vgui
 //  voice manager icon panel
 //-----------------------------------------------------------------------------
-void CBaseHudChat::OnTick( void )
+void CBaseHudChat::OnTick(void)
 {
 #ifndef _XBOX
+	if (AndroidUI::NeedsAndroidUI())
+	{
+		if (GetChatHistory())
+			GetChatHistory()->SetVisible(false);
+		if (m_pChatInput)
+			m_pChatInput->SetVisible(false);
+		if (m_pFiltersButton)
+			m_pFiltersButton->SetVisible(false);
+		if (IsVisible())
+			SetVisible(false);
+
+		m_nVisibleHeight = 0;
+
+		return;
+	}
+
 	m_nVisibleHeight = 0;
 
 	CBaseHudChatLine *line = m_ChatLine;
@@ -1201,9 +1226,16 @@ void CBaseHudChat::Printf( int iFilter, const char *fmt, ... )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CBaseHudChat::StartMessageMode( int iMessageModeType )
+void CBaseHudChat::StartMessageMode(int iMessageModeType)
 {
 #ifndef _XBOX
+	if (AndroidUI::NeedsAndroidUI())
+	{
+		AndroidUI::FocusDashboardChat(iMessageModeType == MM_SAY_TEAM);
+		engine->ClientCmd_Unrestricted("gameui_activate\n");
+		return;
+	}
+
 	m_nMessageMode = iMessageModeType;
 
 	m_pChatInput->ClearEntry();
@@ -1564,56 +1596,57 @@ void CBaseHudChatLine::InsertAndColorizeText( wchar_t *buf, int clientIndex )
 //-----------------------------------------------------------------------------
 // Purpose: Inserts colored text into the RichText control at the given alpha
 //-----------------------------------------------------------------------------
-void CBaseHudChatLine::Colorize( int alpha )
+void CBaseHudChatLine::Colorize(int alpha)
 {
-	// clear out text
-	SetText( "" );
+	SetText("");
 
-	CBaseHudChat *pChat = dynamic_cast<CBaseHudChat*>(GetParent() );
+	CBaseHudChat* pChat = dynamic_cast<CBaseHudChat*>(GetParent());
 
-	if ( pChat && pChat->GetChatHistory() )
-	{	
-		pChat->GetChatHistory()->InsertString( "\n" );
+	if (pChat && pChat->GetChatHistory())
+	{
+		pChat->GetChatHistory()->InsertString("\n");
 	}
+	AndroidUI::PushChatNewLine();
 
 	wchar_t wText[4096];
 	Color color;
-	for ( int i=0; i<m_textRanges.Count(); ++i )
+	for (int i = 0; i < m_textRanges.Count(); ++i)
 	{
-		wchar_t * start = m_text + m_textRanges[i].start;
+		wchar_t* start = m_text + m_textRanges[i].start;
 		int len = m_textRanges[i].end - m_textRanges[i].start + 1;
-		if ( len > 1 && len <= ARRAYSIZE( wText ) )
+		if (len > 1 && len <= ARRAYSIZE(wText))
 		{
-			wcsncpy( wText, start, len );
-			wText[len-1] = 0;
+			wcsncpy(wText, start, len);
+			wText[len - 1] = 0;
 			color = m_textRanges[i].color;
-			if ( !m_textRanges[i].preserveAlpha )
+			if (!m_textRanges[i].preserveAlpha)
 			{
 				color[3] = alpha;
 			}
 
-			InsertColorChange( color );
-			InsertString( wText );
+			InsertColorChange(color);
+			InsertString(wText);
 
-			CBaseHudChat *pChat = dynamic_cast<CBaseHudChat*>(GetParent() );
+			Color fullAlphaCol(color.r(), color.g(), color.b(), 255);
+			AndroidUI::PushChatLine(fullAlphaCol, wText);
 
-			if ( pChat && pChat->GetChatHistory() )
-			{	
-				pChat->GetChatHistory()->InsertColorChange( color );
-				pChat->GetChatHistory()->InsertString( wText );
-				pChat->GetChatHistory()->InsertFade( hud_saytext_time.GetFloat(), CHAT_HISTORY_IDLE_FADE_TIME );
+			if (pChat && pChat->GetChatHistory())
+			{
+				pChat->GetChatHistory()->InsertColorChange(color);
+				pChat->GetChatHistory()->InsertString(wText);
+				pChat->GetChatHistory()->InsertFade(hud_saytext_time.GetFloat(), CHAT_HISTORY_IDLE_FADE_TIME);
 
-				if ( i == m_textRanges.Count()-1 )
+				if (i == m_textRanges.Count() - 1)
 				{
-					pChat->GetChatHistory()->InsertFade( -1, -1 );
+					pChat->GetChatHistory()->InsertFade(-1, -1);
 				}
 			}
-
 		}
 	}
 
-	InvalidateLayout( true );
+	InvalidateLayout(true);
 }
+
 
 //-----------------------------------------------------------------------------
 // Purpose: 

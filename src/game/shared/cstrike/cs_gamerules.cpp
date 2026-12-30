@@ -229,6 +229,13 @@ ConVar sv_allowminmodels(
 	FCVAR_REPLICATED | FCVAR_NOTIFY,
 	"Allow or disallow the use of cl_minmodels on this server." );
 
+ConVar sv_touch_aimassist(
+	"sv_touch_aimassist",
+	"1",
+	FCVAR_REPLICATED | FCVAR_NOTIFY,
+	"Allow touch screen aim assist for mobile clients (0 = disabled, 1 = enabled)"
+);
+
 #ifdef CLIENT_DLL
 
 ConVar cl_autowepswitch(

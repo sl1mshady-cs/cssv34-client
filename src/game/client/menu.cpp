@@ -11,6 +11,7 @@
 // generic menu handler
 //
 #include "cbase.h"
+#include "androidui/androidui.h"
 #include "text_message.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
@@ -72,6 +73,8 @@ void CHudMenu::Init( void )
 {
 	HOOK_HUD_MESSAGE( CHudMenu, ShowMenu );
 
+	AndroidUI::SetServerHudMenu(L"", 0, false);
+
 	m_bMenuTakesInput = false;
 	m_bMenuDisplayed = false;
 	m_bitsValidSlots = 0;
@@ -86,6 +89,7 @@ void CHudMenu::Init( void )
 //-----------------------------------------------------------------------------
 void CHudMenu::Reset( void )
 {
+	AndroidUI::SetServerHudMenu(L"", 0, false);
 	g_szPrelocalisedMenuString[0] = 0;
 	m_fWaitingForMore = false;
 }
@@ -165,7 +169,7 @@ void CHudMenu::PaintString( const wchar_t *text, int textlen, vgui::HFont& font,
 //-----------------------------------------------------------------------------
 void CHudMenu::Paint()
 {
-	if ( !m_bMenuDisplayed )
+	if (!m_bMenuDisplayed || AndroidUI::NeedsAndroidUI())
 		return;
 
 	// center it
@@ -260,6 +264,8 @@ void CHudMenu::SelectMenuItem( int menu_item )
 
 		// remove the menu quickly
 		m_bMenuTakesInput = false;
+		AndroidUI::SetServerHudMenu(L"", 0, false);
+
 		m_flShutoffTime = gpGlobals->realtime + m_flOpenCloseTime;
 		g_pClientMode->GetViewportAnimationController()->StartAnimationSequence("MenuClose");
 	}
@@ -364,6 +370,8 @@ void CHudMenu::ProcessText( void )
 void CHudMenu::HideMenu( void )
 {
 	m_bMenuTakesInput = false;
+	AndroidUI::SetServerHudMenu(L"", 0, false);
+
 	m_flShutoffTime = gpGlobals->realtime + m_flOpenCloseTime;
 	g_pClientMode->GetViewportAnimationController()->StartAnimationSequence("MenuClose");
 }
@@ -378,6 +386,8 @@ void CHudMenu::HideMenu( void )
 //-----------------------------------------------------------------------------
 void CHudMenu::ShowMenu( const char * menuName, int validSlots )
 {
+	AndroidUI::SetServerHudMenu(g_szMenuString, m_bitsValidSlots, true);
+
 	m_flShutoffTime = -1;
 	m_bitsValidSlots = validSlots;
 	m_fWaitingForMore = 0;
@@ -440,6 +450,8 @@ void CHudMenu::ShowMenu_KeyValueItems( KeyValues *pKV )
 	nRemaining -= nCount;
 	pWritePosition += nCount;
 
+	AndroidUI::SetServerHudMenu(g_szMenuString, m_bitsValidSlots, true);
+
 	ProcessText();
 
 	m_bMenuDisplayed = true;
@@ -497,6 +509,8 @@ void CHudMenu::MsgFunc_ShowMenu( bf_read &msg)
 			Q_strncpy( szMenuString, ConvertCRtoNL( hudtextmessage->BufferedLocaliseTextString( g_szPrelocalisedMenuString ) ), sizeof( szMenuString ) );
 			g_pVGuiLocalize->ConvertANSIToUnicode( szMenuString, g_szMenuString, sizeof( g_szMenuString ) );
 			
+			AndroidUI::SetServerHudMenu(g_szMenuString, m_bitsValidSlots, true);
+
 			ProcessText();
 		}
 
