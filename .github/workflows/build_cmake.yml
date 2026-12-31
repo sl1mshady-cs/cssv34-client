@@ -265,11 +265,14 @@ jobs:
         ls -la launcher_src/app/src/main/jniLibs/arm64-v8a/
 
     - name: Decode Keystore (optional, if secrets are configured)
-      if: ${{ secrets.KEYSTORE_BASE64 != '' }}
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       run: |
-        echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+        if [ -n "$KEYSTORE_BASE64" ]; then
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+        else
+          echo "KEYSTORE_BASE64 is empty, skipping keystore decode"
+        fi
 
     - name: Build Android Launcher APKs (Release & Debug)
       working-directory: launcher_src
