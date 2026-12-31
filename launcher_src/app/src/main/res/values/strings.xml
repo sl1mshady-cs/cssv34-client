@@ -1,0 +1,4 @@
+<resources>
+    <string name="eos_login_protocol_scheme" translatable="false">eos.cssv34</string>
+    <string name="app_name" translatable="false">CS:S v34</string>
+</resources>

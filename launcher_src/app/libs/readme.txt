@@ -1,0 +1,1 @@
+place EOS SDK aar file inside this folder

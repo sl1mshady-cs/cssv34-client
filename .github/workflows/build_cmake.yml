@@ -216,6 +216,94 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
+  build-android-launcher:
+    name: Android Launcher APK Build
+    needs: [build-android-arm64]
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+        cache: 'gradle'
+        cache-dependency-path: |
+          launcher_src/**/build.gradle*
+          launcher_src/**/settings.gradle*
+          launcher_src/gradle/libs.versions.toml
+
+    - name: Checkout EOS SDK (private mirror)
+      uses: actions/checkout@v4
+      with:
+        repository: sl1mshady-cs/eos-sdk-private-mirror
+        token: ${{ secrets.EOS_SDK_MIRROR_PAT }}
+        path: eos-sdk-tmp
+        persist-credentials: false
+
+    - name: Copy EOS AAR to launcher_src/app/libs
+      run: |
+        mkdir -p launcher_src/app/libs
+        cp eos-sdk-tmp/eossdk-StaticSTDC-release.aar launcher_src/app/libs/
+        rm -rf eos-sdk-tmp
+
+    - name: Download Android arm64 libraries
+      uses: actions/download-artifact@v4
+      with:
+        name: cssv34_android_arm64
+        path: android_arm64_tmp
+
+    - name: Copy .so libraries to jniLibs (excluding libEOSSDK.so)
+      run: |
+        mkdir -p launcher_src/app/src/main/jniLibs/arm64-v8a
+        find android_arm64_tmp -type f -name "*.so" ! -name "libEOSSDK.so" -exec cp {} launcher_src/app/src/main/jniLibs/arm64-v8a/ \;
+        rm -rf android_arm64_tmp
+        ls -la launcher_src/app/src/main/jniLibs/arm64-v8a/
+
+    - name: Decode Keystore (optional, if secrets are configured)
+      if: ${{ env.HAS_SIGNING_KEY == 'true' }}
+      env:
+        HAS_SIGNING_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      run: |
+        echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+    - name: Build Android Launcher APKs (Release & Debug)
+      working-directory: launcher_src
+      env:
+        KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: |
+        chmod +x ./gradlew
+        ./gradlew assembleRelease assembleDebug
+
+    - name: Clean up Keystore
+      if: always()
+      run: rm -f "$RUNNER_TEMP/release.jks"
+
+    - name: Rename APKs to cssv34client-release.apk & cssv34client-debug.apk
+      run: |
+        mkdir -p launcher_apks
+        RELEASE_APK=$(find launcher_src/app/build/outputs/apk/release -maxdepth 1 -name "*.apk" | head -n 1)
+        DEBUG_APK=$(find launcher_src/app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" | head -n 1)
+        if [ -n "$RELEASE_APK" ]; then cp "$RELEASE_APK" launcher_apks/cssv34client-release.apk; fi
+        if [ -n "$DEBUG_APK" ]; then cp "$DEBUG_APK" launcher_apks/cssv34client-debug.apk; fi
+        ls -la launcher_apks/
+
+    - name: Upload Android Launcher APKs artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: cssv34_android_launcher
+        path: launcher_apks/*.apk
+        if-no-files-found: error
+        retention-days: 7
+
   build-linux-srcds:
     name: Linux amd64 SRCDS Build
     runs-on: ubuntu-latest
@@ -332,7 +420,7 @@ jobs:
         retention-days: 7
 
   release:
-    needs: [build-windows-amd64, build-windows-tools, build-linux-tools, build-android-arm64, build-linux-srcds, build-windows-srcds]
+    needs: [build-windows-amd64, build-windows-tools, build-linux-tools, build-android-arm64, build-android-launcher, build-linux-srcds, build-windows-srcds]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
@@ -365,5 +453,7 @@ jobs:
           release_files/cssv34_windows_tools.zip
           release_files/cssv34_linux_tools.zip
           release_files/cssv34_android_arm64.zip
+          release_files/cssv34_android_launcher/cssv34client-release.apk
+          release_files/cssv34_android_launcher/cssv34client-debug.apk
           release_files/cssv34_linux_srcds.zip
           release_files/cssv34_windows_srcds.zip
