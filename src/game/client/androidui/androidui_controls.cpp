@@ -620,11 +620,11 @@ namespace AndroidUI
 		SetPaintBackgroundEnabled(true);
 		SetMouseInputEnabled(true);
 
-		m_Presets[0] = Color(50, 250, 50, 255); // Green
-		m_Presets[1] = Color(250, 50, 50, 255); // Red
-		m_Presets[2] = Color(50, 150, 255, 255); // Blue
-		m_Presets[3] = Color(250, 235, 50, 255); // Yellow
-		m_Presets[4] = Color(50, 250, 250, 255); // Cyan
+		m_Presets[0] = Color(50, 250, 50, 255);   // Green
+		m_Presets[1] = Color(250, 50, 50, 255);   // Red
+		m_Presets[2] = Color(50, 150, 255, 255);  // Blue
+		m_Presets[3] = Color(250, 235, 50, 255);  // Yellow
+		m_Presets[4] = Color(50, 250, 250, 255);  // Cyan
 		m_Presets[5] = Color(255, 255, 255, 255); // White
 
 		const char* copyCmds[FMT_COUNT] = {
@@ -648,9 +648,181 @@ namespace AndroidUI
 		SetColor(50, 250, 50, 255);
 	}
 
+	CColorSelectionPanel::~CColorSelectionPanel()
+	{
+		DestroyTextures();
+	}
+
+	void CColorSelectionPanel::DestroyTextures()
+	{
+		if (!surface())
+			return;
+
+		if (m_nTexSV != -1)
+		{
+			surface()->DestroyTextureID(m_nTexSV);
+			m_nTexSV = -1;
+		}
+		if (m_nTexHue != -1)
+		{
+			surface()->DestroyTextureID(m_nTexHue);
+			m_nTexHue = -1;
+		}
+		if (m_nTexChecker != -1)
+		{
+			surface()->DestroyTextureID(m_nTexChecker);
+			m_nTexChecker = -1;
+		}
+
+		m_nCachedSVSize = 0;
+		m_nCachedHueW = 0;
+		m_nCachedAlphaW = 0;
+		m_flCachedHue = -1.0f;
+		m_bDirtyStaticTextures = true;
+		m_bDirtySVTexture = true;
+	}
+
+	void CColorSelectionPanel::RebuildSVTexture(int /*svSize*/)
+	{
+		if (m_nTexSV == -1 || !surface()->IsTextureIDValid(m_nTexSV))
+		{
+			m_nTexSV = surface()->CreateNewTextureID(true);
+		}
+
+		// Используем степень двойки (256x256), чтобы MatSystemSurface не дополнял края шахматкой
+		const int texSize = 256;
+		CUtlMemory<unsigned char> rgba(0, texSize * texSize * 4);
+		unsigned char* dst = rgba.Base();
+		const float invSize = 1.0f / (float)(texSize - 1);
+
+		for (int y = 0; y < texSize; ++y)
+		{
+			float v = 1.0f - (float)y * invSize;
+			for (int x = 0; x < texSize; ++x)
+			{
+				float s = (float)x * invSize;
+				Color c = HSVtoRGBColor(m_flHue, s, v, 255);
+				*dst++ = c.r();
+				*dst++ = c.g();
+				*dst++ = c.b();
+				*dst++ = 255;
+			}
+		}
+
+		// hardwareFilter = 1 включает плавную билинейную интерполяцию при любом размере виджета
+		surface()->DrawSetTextureRGBA(m_nTexSV, rgba.Base(), texSize, texSize, 1, true);
+		m_flCachedHue = m_flHue;
+		m_bDirtySVTexture = false;
+	}
+
+	void CColorSelectionPanel::RebuildHueTexture(int /*hueW*/, int /*svSize*/)
+	{
+		if (m_nTexHue == -1 || !surface()->IsTextureIDValid(m_nTexHue))
+		{
+			m_nTexHue = surface()->CreateNewTextureID(true);
+		}
+
+		const int texW = 8;
+		const int texH = 256;
+		CUtlMemory<unsigned char> rgba(0, texW * texH * 4);
+		unsigned char* dst = rgba.Base();
+		const float invH = 1.0f / (float)(texH - 1);
+
+		for (int y = 0; y < texH; ++y)
+		{
+			float hFrac = (float)y * invH;
+			Color c = HSVtoRGBColor(hFrac, 1.0f, 1.0f, 255);
+			for (int x = 0; x < texW; ++x)
+			{
+				*dst++ = c.r();
+				*dst++ = c.g();
+				*dst++ = c.b();
+				*dst++ = 255;
+			}
+		}
+
+		surface()->DrawSetTextureRGBA(m_nTexHue, rgba.Base(), texW, texH, 1, true);
+	}
+
+	void CColorSelectionPanel::RebuildCheckerTexture(int alphaW, int svSize)
+	{
+		if (m_nTexChecker == -1 || !surface()->IsTextureIDValid(m_nTexChecker))
+		{
+			m_nTexChecker = surface()->CreateNewTextureID(true);
+		}
+
+		// Генерируем тайл 32x128 (степень двойки), пропорциональный количеству клеток
+		const int texW = 32;
+		const int texH = 128;
+		int cols = max(2, alphaW / max(1, PropScale(5)));
+		int rows = max(2, svSize / max(1, PropScale(5)));
+		int cellW = max(1, texW / cols);
+		int cellH = max(1, texH / rows);
+
+		CUtlMemory<unsigned char> rgba(0, texW * texH * 4);
+		unsigned char* dst = rgba.Base();
+
+		for (int y = 0; y < texH; ++y)
+		{
+			int rowIdx = y / cellH;
+			for (int x = 0; x < texW; ++x)
+			{
+				int colIdx = x / cellW;
+				bool bLight = ((rowIdx + colIdx) & 1) == 0;
+				unsigned char lum = bLight ? 190 : 98;
+				*dst++ = lum;
+				*dst++ = lum + (bLight ? 0 : 2);
+				*dst++ = lum + (bLight ? 10 : 12);
+				*dst++ = 255;
+			}
+		}
+
+		// hardwareFilter = 0 сохраняет чёткие границы клеток шахматки
+		surface()->DrawSetTextureRGBA(m_nTexChecker, rgba.Base(), texW, texH, 0, true);
+		m_nCachedAlphaW = alphaW;
+		m_nCachedSVSize = svSize;
+		m_nCachedCheckerTile = max(1, PropScale(5));
+	}
+
+	void CColorSelectionPanel::EnsureTextures()
+	{
+		int svX, svY, svSize, hueX, hueW, alphaX, alphaW, infoX, infoW;
+		GetSubRects(svX, svY, svSize, hueX, hueW, alphaX, alphaW, infoX, infoW);
+
+		int checkerTile = max(1, PropScale(5));
+
+		bool bNeedStatic = m_bDirtyStaticTextures
+			|| m_nTexHue == -1 || !surface()->IsTextureIDValid(m_nTexHue)
+			|| m_nTexChecker == -1 || !surface()->IsTextureIDValid(m_nTexChecker)
+			|| m_nCachedSVSize != svSize
+			|| m_nCachedAlphaW != alphaW
+			|| m_nCachedCheckerTile != checkerTile;
+
+		if (bNeedStatic)
+		{
+			RebuildHueTexture(hueW, svSize);
+			RebuildCheckerTexture(alphaW, svSize);
+			m_bDirtyStaticTextures = false;
+		}
+
+		bool bNeedSV = m_bDirtySVTexture
+			|| m_nTexSV == -1 || !surface()->IsTextureIDValid(m_nTexSV)
+			|| fabsf(m_flCachedHue - m_flHue) > 0.0001f;
+
+		if (bNeedSV)
+		{
+			RebuildSVTexture(svSize);
+		}
+	}
+
 	void CColorSelectionPanel::SetColor(int r, int g, int b, int a)
 	{
+		float prevHue = m_flHue;
 		RGBtoHSV(r, g, b, m_flHue, m_flSat, m_flVal);
+		if (fabsf(m_flHue - prevHue) > 0.0001f)
+		{
+			m_bDirtySVTexture = true;
+		}
 		m_nAlpha = clamp(a, m_nMinAlpha, 255);
 		SyncTextFields(nullptr);
 		Repaint();
@@ -700,6 +872,17 @@ namespace AndroidUI
 			m_pFmtCopyBtns[i]->SetFont(fSmall);
 			m_pFmtCopyBtns[i]->SetTextInset(0, 0);
 		}
+
+		// При смене схемы/разрешения перестраиваем текстуры
+		m_bDirtyStaticTextures = true;
+		m_bDirtySVTexture = true;
+	}
+
+	void CColorSelectionPanel::OnSizeChanged(int newWide, int newTall)
+	{
+		BaseClass::OnSizeChanged(newWide, newTall);
+		m_bDirtyStaticTextures = true;
+		m_bDirtySVTexture = true;
 	}
 
 	void CColorSelectionPanel::GetSubRects(int& svX, int& svY, int& svSize, int& hueX, int& hueW, int& alphaX, int& alphaW, int& infoX, int& infoW)
@@ -750,6 +933,8 @@ namespace AndroidUI
 			m_pFmtEdits[i]->SetBounds(infoX, ry, editW, rowH);
 			m_pFmtCopyBtns[i]->SetBounds(infoX + editW + gap, ry, copyW, rowH);
 		}
+
+		EnsureTextures();
 	}
 
 	void CColorSelectionPanel::PaintBackground()
@@ -771,19 +956,13 @@ namespace AndroidUI
 		int svX, svY, svSize, hueX, hueW, alphaX, alphaW, infoX, infoW;
 		GetSubRects(svX, svY, svSize, hueX, hueW, alphaX, alphaW, infoX, infoW);
 
-		int step = 2;
-		for (int dy = 0; dy < svSize; dy += step)
-		{
-			float v = 1.0f - (float)dy / (float)max(1, svSize - 1);
-			int cellH = min(step, svSize - dy);
-			for (int dx = 0; dx < svSize; dx += step)
-			{
-				float s = (float)dx / (float)max(1, svSize - 1);
-				int cellW = min(step, svSize - dx);
-				surface()->DrawSetColor(HSVtoRGBColor(m_flHue, s, v));
-				surface()->DrawFilledRect(svX + dx, svY + dy, svX + dx + cellW, svY + dy + cellH);
-			}
-		}
+		EnsureTextures();
+
+		// 1. SV-квадрат из кэшированной текстуры (1 draw call вместо тысяч)
+		surface()->DrawSetColor(255, 255, 255, 255);
+		surface()->DrawSetTexture(m_nTexSV);
+		surface()->DrawTexturedRect(svX, svY, svX + svSize, svY + svSize);
+
 		surface()->DrawSetColor(90, 110, 140, 220);
 		surface()->DrawOutlinedRect(svX, svY, svX + svSize, svY + svSize);
 
@@ -795,13 +974,11 @@ namespace AndroidUI
 		surface()->DrawSetColor(255, 255, 255, 255);
 		surface()->DrawOutlinedRect(curX - rOut, curY - rOut, curX + rOut, curY + rOut);
 
-		for (int dy = 0; dy < svSize; dy += 2)
-		{
-			float hFrac = (float)dy / (float)max(1, svSize - 1);
-			int cellH = min(2, svSize - dy);
-			surface()->DrawSetColor(HSVtoRGBColor(hFrac, 1.0f, 1.0f));
-			surface()->DrawFilledRect(hueX, svY + dy, hueX + hueW, svY + dy + cellH);
-		}
+		// 2. Полоса оттенков Hue из кэшированной текстуры
+		surface()->DrawSetColor(255, 255, 255, 255);
+		surface()->DrawSetTexture(m_nTexHue);
+		surface()->DrawTexturedRect(hueX, svY, hueX + hueW, svY + svSize);
+
 		surface()->DrawSetColor(90, 110, 140, 220);
 		surface()->DrawOutlinedRect(hueX, svY, hueX + hueW, svY + svSize);
 
@@ -811,30 +988,15 @@ namespace AndroidUI
 		surface()->DrawSetColor(0, 0, 0, 255);
 		surface()->DrawOutlinedRect(hueX - 2, hueY - 2, hueX + hueW + 2, hueY + 2);
 
-		Color solidCol = HSVtoRGBColor(m_flHue, m_flSat, m_flVal, 255);
-		int checkerSize = PropScale(5);
-		for (int dy = 0; dy < svSize; dy += checkerSize)
-		{
-			int chH = min(checkerSize, svSize - dy);
-			int rowIdx = dy / checkerSize;
-			for (int dx = 0; dx < alphaW; dx += checkerSize)
-			{
-				int chW = min(checkerSize, alphaW - dx);
-				int colIdx = dx / checkerSize;
-				bool bLight = ((rowIdx + colIdx) & 1) == 0;
-				surface()->DrawSetColor(bLight ? Color(185, 190, 200, 255) : Color(95, 100, 110, 255));
-				surface()->DrawFilledRect(alphaX + dx, svY + dy, alphaX + dx + chW, svY + dy + chH);
-			}
-		}
+		// 3. Шахматка Alpha из кэшированной текстуры + аппаратный вертикальный градиент
+		surface()->DrawSetColor(255, 255, 255, 255);
+		surface()->DrawSetTexture(m_nTexChecker);
+		surface()->DrawTexturedRect(alphaX, svY, alphaX + alphaW, svY + svSize);
 
-		for (int dy = 0; dy < svSize; dy += 2)
-		{
-			float t = 1.0f - (float)dy / (float)max(1, svSize - 1);
-			int cellH = min(2, svSize - dy);
-			int aVal = m_nMinAlpha + (int)roundf(t * (255 - m_nMinAlpha));
-			surface()->DrawSetColor(solidCol.r(), solidCol.g(), solidCol.b(), aVal);
-			surface()->DrawFilledRect(alphaX, svY + dy, alphaX + alphaW, svY + dy + cellH);
-		}
+		Color solidCol = HSVtoRGBColor(m_flHue, m_flSat, m_flVal, 255);
+		surface()->DrawSetColor(solidCol.r(), solidCol.g(), solidCol.b(), 255);
+		surface()->DrawFilledRectFade(alphaX, svY, alphaX + alphaW, svY + svSize, 255, m_nMinAlpha, false);
+
 		surface()->DrawSetColor(90, 110, 140, 220);
 		surface()->DrawOutlinedRect(alphaX, svY, alphaX + alphaW, svY + svSize);
 
@@ -847,6 +1009,7 @@ namespace AndroidUI
 		surface()->DrawSetColor(0, 0, 0, 255);
 		surface()->DrawOutlinedRect(alphaX - 2, alphaY - 2, alphaX + alphaW + 2, alphaY + 2);
 
+		// 4. Пресеты снизу
 		int totalLeftW = (alphaX + alphaW) - svX;
 		int swGap = PropScale(3);
 		int swW = max(12, (totalLeftW - swGap * (NUM_PRESETS - 1)) / NUM_PRESETS);
@@ -1008,7 +1171,12 @@ namespace AndroidUI
 
 		if (bParsed)
 		{
+			float prevHue = m_flHue;
 			RGBtoHSV(r, g, b, m_flHue, m_flSat, m_flVal);
+			if (fabsf(m_flHue - prevHue) > 0.0001f)
+			{
+				m_bDirtySVTexture = true;
+			}
 			m_nAlpha = clamp(a, m_nMinAlpha, 255);
 			SyncTextFields(m_pFmtEdits[editedIdx]);
 			Repaint();
@@ -1136,7 +1304,12 @@ namespace AndroidUI
 		}
 		else if (m_DragTarget == DRAG_HUE_BAR)
 		{
-			m_flHue = clamp((float)(my - svY) / (float)max(1, svSize - 1), 0.0f, 1.0f);
+			float newHue = clamp((float)(my - svY) / (float)max(1, svSize - 1), 0.0f, 1.0f);
+			if (fabsf(newHue - m_flHue) > 0.0001f)
+			{
+				m_flHue = newHue;
+				m_bDirtySVTexture = true;
+			}
 			SyncTextFields(nullptr);
 			Repaint();
 			NotifyParentChanged();

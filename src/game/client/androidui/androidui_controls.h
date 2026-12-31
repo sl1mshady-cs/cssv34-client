@@ -149,6 +149,7 @@ namespace AndroidUI
 
 	public:
 		CColorSelectionPanel(vgui::Panel* parent, const char* name);
+		~CColorSelectionPanel() override;
 
 		void SetColor(int r, int g, int b, int a = 255);
 		void SetAlpha(int a);
@@ -157,6 +158,7 @@ namespace AndroidUI
 
 		void ApplySchemeSettings(vgui::IScheme* pScheme) override;
 		void PerformLayout() override;
+		void OnSizeChanged(int newWide, int newTall) override;
 		void PaintBackground() override;
 		void Paint() override;
 
@@ -188,6 +190,12 @@ namespace AndroidUI
 		};
 
 		void GetSubRects(int& svX, int& svY, int& svSize, int& hueX, int& hueW, int& alphaX, int& alphaW, int& infoX, int& infoW);
+		void EnsureTextures();
+		void RebuildSVTexture(int svSize);
+		void RebuildHueTexture(int hueW, int svSize);
+		void RebuildCheckerTexture(int alphaW, int svSize);
+		void DestroyTextures();
+
 		void UpdateFromMouse(int mx, int my);
 		void SyncTextFields(vgui::Panel* pSkipField = nullptr);
 		void CopyFieldToClipboard(int idx);
@@ -199,6 +207,19 @@ namespace AndroidUI
 		vgui::TextEntry* m_pFmtEdits[FMT_COUNT];
 		CTouchButton* m_pFmtCopyBtns[FMT_COUNT];
 
+		int m_nTexSV = -1;
+		int m_nTexHue = -1;
+		int m_nTexChecker = -1;
+
+		int m_nCachedSVSize = 0;
+		int m_nCachedHueW = 0;
+		int m_nCachedAlphaW = 0;
+		int m_nCachedCheckerTile = 0;
+		float m_flCachedHue = -1.0f;
+
+		bool m_bDirtyStaticTextures = true;
+		bool m_bDirtySVTexture = true;
+
 		float m_flHue = 0.33f;   // 0.0 .. 1.0
 		float m_flSat = 0.80f;   // 0.0 .. 1.0
 		float m_flVal = 0.98f;   // 0.0 .. 1.0
@@ -208,6 +229,7 @@ namespace AndroidUI
 		bool m_bUpdatingText = false;
 		DragTarget_t m_DragTarget = DRAG_NONE;
 	};
+
 
 	class CTouchSegmentRow : public vgui::EditablePanel
 	{
