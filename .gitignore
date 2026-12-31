@@ -400,3 +400,5 @@ FodyWeavers.xsd
 !/src/lib/android/arm/*.a
 /src/common/eos_android/Include
 /src/common/eos_pc
+/launcher_src/.idea
+/launcher_src/app/libs/eossdk-StaticSTDC-release.aar
