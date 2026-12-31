@@ -11,6 +11,7 @@
 #include <tier1/convar.h>
 #include <filesystem.h>
 #include "imageutils.h"
+#include <sys/stat.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
