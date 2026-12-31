@@ -103,6 +103,7 @@ namespace AndroidUI
 	{
 		SetDefLessFunc(m_mapServers);
 		SetDefLessFunc(m_mapServerIP);
+		SetProportional(true);
 		m_szMapFilter[0] = '\0';
 
 		m_pBtnToggleFilters = new CTouchButton(this, "BtnToggleFilters", LocalizeOrFallback("#AndroidUI_SB_Filter", L"FILTERS"), "ToggleFilters");

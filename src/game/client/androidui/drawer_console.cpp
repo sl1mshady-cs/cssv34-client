@@ -83,6 +83,7 @@ namespace AndroidUI
 	{
 		SetKeyBoardInputEnabled(true);
 		SetMouseInputEnabled(true);
+		SetProportional(true);
 
 		m_PrintColor = Color(225, 232, 240, 255);
 		m_DPrintColor = Color(215, 195, 95, 255);

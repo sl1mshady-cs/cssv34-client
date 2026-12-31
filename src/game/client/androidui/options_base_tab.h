@@ -16,6 +16,7 @@ namespace AndroidUI
 		COptionsBaseTab( vgui::Panel *parent, const char *panelName )
 			: BaseClass( parent, panelName )
 		{
+			SetProportional(true);
 		}
 
 		virtual void OnTabOpened() {}
