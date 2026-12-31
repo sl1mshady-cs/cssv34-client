@@ -265,9 +265,8 @@ jobs:
         ls -la launcher_src/app/src/main/jniLibs/arm64-v8a/
 
     - name: Decode Keystore (optional, if secrets are configured)
-      if: ${{ env.HAS_SIGNING_KEY == 'true' }}
+      if: ${{ secrets.KEYSTORE_BASE64 != '' }}
       env:
-        HAS_SIGNING_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       run: |
         echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
@@ -296,11 +295,19 @@ jobs:
         if [ -n "$DEBUG_APK" ]; then cp "$DEBUG_APK" launcher_apks/cssv34client-debug.apk; fi
         ls -la launcher_apks/
 
-    - name: Upload Android Launcher APKs artifact
+    - name: Upload Release APK artifact
       uses: actions/upload-artifact@v4
       with:
-        name: cssv34_android_launcher
-        path: launcher_apks/*.apk
+        name: cssv34client-release.apk
+        path: launcher_apks/cssv34client-release.apk
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload Debug APK artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: cssv34client-debug.apk
+        path: launcher_apks/cssv34client-debug.apk
         if-no-files-found: error
         retention-days: 7
 
@@ -409,7 +416,21 @@ jobs:
         cmake --install src/build --config Release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+    - name: Prepare SRCDS and debug symbols
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force src\pdb | Out-Null
+        Get-ChildItem src\build -Recurse -Filter *.pdb | ForEach-Object { Copy-Item $_.FullName src\pdb\ -Force }
         Get-ChildItem game\windows_srcds -Recurse -Filter *.pdb | Remove-Item -Force
+        Get-ChildItem src\pdb | Format-Table Name, Length
+
+    - name: Upload Windows SRCDS PDBs
+      uses: actions/upload-artifact@v4
+      with:
+        name: cssv34_windows_srcds_pdb
+        path: src/pdb
+        if-no-files-found: error
+        retention-days: 7
 
     - name: Upload Windows SRCDS artifact
       uses: actions/upload-artifact@v4
@@ -441,6 +462,7 @@ jobs:
         (cd cssv34_android_arm64 && zip -r ../cssv34_android_arm64.zip .)
         (cd cssv34_linux_srcds && zip -r ../cssv34_linux_srcds.zip .)
         (cd cssv34_windows_srcds && zip -r ../cssv34_windows_srcds.zip .)
+        (cd cssv34_windows_srcds_pdb && 7z a -mx9 ../cssv34_windows_srcds_pdb.7z .)
 
     - name: Publish release
       uses: softprops/action-gh-release@v2
@@ -453,7 +475,8 @@ jobs:
           release_files/cssv34_windows_tools.zip
           release_files/cssv34_linux_tools.zip
           release_files/cssv34_android_arm64.zip
-          release_files/cssv34_android_launcher/cssv34client-release.apk
-          release_files/cssv34_android_launcher/cssv34client-debug.apk
+          release_files/cssv34client-release.apk/cssv34client-release.apk
+          release_files/cssv34client-debug.apk/cssv34client-debug.apk
           release_files/cssv34_linux_srcds.zip
           release_files/cssv34_windows_srcds.zip
+          release_files/cssv34_windows_srcds_pdb.7z

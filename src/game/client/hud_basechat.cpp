@@ -727,12 +727,17 @@ CHudChatFilterPanel *CBaseHudChat::GetChatFilterPanel( void )
 
 void CBaseHudChat::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
-	if( IsAndroid() && !CommandLine()->FindParm( "-nocustomchat" ) )
+	if( AndroidUI::NeedsAndroidUI() && !CommandLine()->FindParm( "-nocustomchat" ) )
 		LoadControlSettings( "resource/UI/customchat.res" );
 	else
 		LoadControlSettings( "resource/UI/BaseChat.res" );
 
 	BaseClass::ApplySchemeSettings( pScheme );
+
+	if (AndroidUI::NeedsAndroidUI() && m_pFiltersButton)
+	{
+		m_pFiltersButton->SetVisible(false);
+	}
 
 	SetPaintBackgroundType( 2 );
 	SetPaintBorderEnabled( true );
@@ -1102,53 +1107,53 @@ void CBaseHudChat::OnTick(void)
 #ifndef _XBOX
 	if (AndroidUI::NeedsAndroidUI())
 	{
-		if (GetChatHistory())
-			GetChatHistory()->SetVisible(false);
 		if (m_pChatInput)
 			m_pChatInput->SetVisible(false);
 		if (m_pFiltersButton)
 			m_pFiltersButton->SetVisible(false);
-		if (IsVisible())
-			SetVisible(false);
-
-		m_nVisibleHeight = 0;
-
-		return;
+		if (m_pFilterPanel)
+			m_pFilterPanel->SetVisible(false);
 	}
 
 	m_nVisibleHeight = 0;
 
-	CBaseHudChatLine *line = m_ChatLine;
+	CBaseHudChatLine* line = m_ChatLine;
 
-	if ( line )
+	if (line)
 	{
 		vgui::HFont font = line->GetFont();
-		m_iFontHeight = vgui::scheme()->GetProportionalScaledValue(vgui::surface()->GetFontTall( font )) + 2;
+		m_iFontHeight = vgui::scheme()->GetProportionalScaledValue(vgui::surface()->GetFontTall(font)) + 2;
 
 		// Put input area at bottom
-
 		int iChatX, iChatY, iChatW, iChatH;
 		int iInputX, iInputY, iInputW, iInputH;
-		
-		m_pChatInput->GetBounds( iInputX, iInputY, iInputW, iInputH );
-		GetBounds( iChatX, iChatY, iChatW, iChatH );
 
-		m_pChatInput->SetBounds( iInputX, iChatH - (m_iFontHeight * 1.75), iInputW, m_iFontHeight );
+		m_pChatInput->GetBounds(iInputX, iInputY, iInputW, iInputH);
+		GetBounds(iChatX, iChatY, iChatW, iChatH);
 
-		//Resize the History Panel so it fits more lines depending on the screen resolution.
+		m_pChatInput->SetBounds(iInputX, iChatH - (m_iFontHeight * 1.75), iInputW, m_iFontHeight);
+
+		// Resize the History Panel so it fits more lines depending on the screen resolution.
 		int iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH;
 
-		GetChatHistory()->GetBounds( iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH );
+		GetChatHistory()->GetBounds(iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH);
 
-		iChatHistoryH = (iChatH - (m_iFontHeight * 2.25)) - iChatHistoryY;
+		if (AndroidUI::NeedsAndroidUI())
+		{
+			iChatHistoryH = iChatH - iChatHistoryY;
+		}
+		else
+		{
+			iChatHistoryH = (iChatH - (m_iFontHeight * 2.25)) - iChatHistoryY;
+		}
 
-		GetChatHistory()->SetBounds( iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH );
+		GetChatHistory()->SetBounds(iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH);
 	}
 
 	FadeChatHistory();
-
 #endif
 }
+
 
 //-----------------------------------------------------------------------------
 // Purpose: 
