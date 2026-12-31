@@ -54,23 +54,30 @@ android {
 
 androidComponents {
     onVariants { variant ->
+        // Extract variant information before configuring the task.
         val variantName = variant.name
             .replaceFirstChar { it.uppercase() }
+
+        val buildType = variant.buildType ?: variant.name
+        val apkFileName = "cssv34client-${buildType}.apk"
+
+        // Keep artifact and output locations as providers.
+        val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
+
+        val outputDirectory = layout.buildDirectory.dir(
+            "outputs/renamed-apk/${variant.name}"
+        )
 
         val copyApkTask = tasks.register<Copy>(
             "copy${variantName}RenamedApk"
         ) {
-            from(variant.artifacts.get(SingleArtifact.APK))
+            from(apkDirectory)
             include("*.apk")
+            into(outputDirectory)
 
-            into(
-                layout.buildDirectory.dir(
-                    "outputs/renamed-apk/${variant.name}"
-                )
-            )
-
+            // Capture only the immutable filename string.
             rename {
-                "cssv34client-${variant.buildType}.apk"
+                apkFileName
             }
         }
 
@@ -88,7 +95,6 @@ dependencies {
     )
 
     implementation(files("libs/eossdk-StaticSTDC-release.aar"))
-
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
@@ -98,6 +104,7 @@ dependencies {
     implementation(libs.material)
 
     testImplementation(libs.junit)
+
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
 }
