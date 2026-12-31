@@ -1171,6 +1171,7 @@ if(WIN32)
 endif()
 
 if(ANDROID)
+    target_link_libraries(client PRIVATE android)
     set(_CLIENT_DEST "bin")
 else()
     set(_CLIENT_DEST "${GAMES}/bin")
