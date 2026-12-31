@@ -1,9 +1,14 @@
+
+import com.android.build.api.artifact.SingleArtifact
+import org.gradle.api.tasks.Copy
+
 plugins {
     alias(libs.plugins.android.application)
 }
 
 android {
     namespace = "com.entityname.cssv34"
+
     compileSdk {
         version = release(37)
     }
@@ -29,6 +34,7 @@ android {
             }
         }
     }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
@@ -38,23 +44,49 @@ android {
     buildFeatures {
         prefab = true
     }
-    packagingOptions {
+
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }
     }
+}
 
-    applicationVariants.all {
-        val buildTypeName = buildType.name
-        outputs.all {
-            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            output.outputFileName = "cssv34client-$buildTypeName.apk"
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name
+            .replaceFirstChar { it.uppercase() }
+
+        val copyApkTask = tasks.register<Copy>(
+            "copy${variantName}RenamedApk"
+        ) {
+            from(variant.artifacts.get(SingleArtifact.APK))
+            include("*.apk")
+
+            into(
+                layout.buildDirectory.dir(
+                    "outputs/renamed-apk/${variant.name}"
+                )
+            )
+
+            rename {
+                "cssv34client-${variant.buildType}.apk"
+            }
+        }
+
+        tasks.matching {
+            it.name == "assemble${variantName}"
+        }.configureEach {
+            finalizedBy(copyApkTask)
         }
     }
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring(
+        "com.android.tools:desugar_jdk_libs:2.1.4"
+    )
+
     implementation(files("libs/eossdk-StaticSTDC-release.aar"))
 
     implementation("androidx.browser:browser:1.8.0")
@@ -64,8 +96,8 @@ dependencies {
     implementation(libs.constraintlayout)
     implementation(libs.games.activity)
     implementation(libs.material)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
 }
-
