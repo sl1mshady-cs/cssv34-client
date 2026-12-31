@@ -272,7 +272,7 @@ void CServerInfo::GetServerInfo(netadr_t& adr, ISteamMatchmakingPingResponse* pR
 		FD_SET(m_pQuery->GetSocket(), &stReadFDS);
 
 		// Select
-		int iSelectStatus = select(m_pQuery->GetSocket(), &stReadFDS, NULL, NULL, &stTime);
+		int iSelectStatus = select(m_pQuery->GetSocket() + 1, &stReadFDS, NULL, NULL, &stTime);
 		if (!(iSelectStatus > 0))
 		{
 			if (pResponse)
