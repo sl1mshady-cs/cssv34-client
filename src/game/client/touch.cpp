@@ -348,7 +348,7 @@ void CTouchControls::ResetToDefaults()
 		//AddButton("chat", "vgui/touch/chat", "messagemode", 0.480000, 0.546667, 0.560000, 0.728889, color);
 		//AddButton("chatteam", "vgui/touch/chat_team", "messagemode2", 0.360000, 0.364444, 0.440000, 0.546667, color);
 		AddButton("voicechat", "vgui/touch/voice_chat", "+voicerecord", 0.540000, 0.000000, 0.620000, 0.182222, color);
-		AddButton("buy_menu", "vgui/touch/buymenu", "buy", 0.540000, 0.100000, 0.620000, 0.282222, color);
+		AddButton("buy_menu", "vgui/touch/buymenu", "buymenu", 0.540000, 0.100000, 0.620000, 0.282222, color);
 
 		//AddButton("scoreboard", "vgui/touch/scoreboard", "+showscores", 0.480000, 0.318889, 0.560000, 0.501111, color);
 	}
@@ -420,7 +420,7 @@ void CTouchControls::Init()
 	//AddButton("chat", "vgui/touch/chat", "messagemode", 0.480000, 0.546667, 0.560000, 0.728889, color);
 	//AddButton("chatteam", "vgui/touch/chat_team", "messagemode2", 0.360000, 0.364444, 0.440000, 0.546667, color);
 	AddButton("voicechat", "vgui/touch/voice_chat", "+voicerecord", 0.540000, 0.000000, 0.620000, 0.182222, color);
-	AddButton("buy_menu", "vgui/touch/buymenu", "buy", 0.540000, 0.100000, 0.620000, 0.282222, color);
+	AddButton("buy_menu", "vgui/touch/buymenu", "buymenu", 0.540000, 0.100000, 0.620000, 0.282222, color);
 
 	//AddButton("scoreboard", "vgui/touch/scoreboard", "+showscores", 0.480000, 0.318889, 0.560000, 0.501111, color);
 
