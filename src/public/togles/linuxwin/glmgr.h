@@ -75,6 +75,39 @@ extern void GLMDebugPrintf( const char *pMsg, ... );
 
 extern uint g_nTotalDrawsOrClears, g_nTotalVBLockBytes, g_nTotalIBLockBytes;
 
+struct GLMRenderDiag_t
+{
+	uint m_nTextureBlits;
+	uint m_nPresentBlits;
+	uint m_nResolveBlits;
+	uint m_nSkippedFBOBinds;
+	uint m_nSkippedProgramResets;
+#ifdef ANDROID
+	uint m_nSkippedSamplerBinds;
+	uint m_nSkippedAlphaRefWrites;
+	uint m_nSkippedUpperVSVec4s;
+#endif
+	uint m_nPowerOfTwoBlits;
+	uint m_nBlitReadReuseHits;
+	uint m_nNoAlphaTestDraws;
+#if defined( ANDROID ) && !GLMDEBUG
+	uint m_nEarlyEligibleDraws;
+	uint m_nEarlyDraws;
+#endif
+	uint64 m_nPowerOfTwoSrcPixels;
+	uint64 m_nPowerOfTwoDstPixels;
+#ifdef ANDROID
+	uint m_nPowerOfTwoSamplerDraws;
+#endif
+	uint64 m_nTexturePixels;
+	uint64 m_nPresentPixels;
+	uint64 m_nResolvePixels;
+};
+extern GLMRenderDiag_t g_GLMRenderDiag;
+class ConVar;
+extern ConVar cl_render_diag;
+unsigned GLMRenderDiagMode();
+
 #if GL_TELEMETRY_GPU_ZONES
 struct TelemetryGPUStats_t
 {
@@ -91,6 +124,10 @@ extern TelemetryGPUStats_t g_TelemetryGPUStats;
 #endif
 
 struct GLMRect;
+#ifdef ANDROID
+class CPowerOfTwoGpuTimer;
+class CAndroidGpuTimerBroker;
+#endif
 typedef void *PseudoGLContextPtr;
 
 // parrot the D3D present parameters, more or less... "adapter" translates into "active display index" per the m_activeDisplayCount below.
@@ -553,12 +590,17 @@ FORCEINLINE void GLContextSetIndexed( GLClipPlaneEnable_t *src, int index )
 		}
 	}
 #endif
-	glSetEnable( GL_CLIP_PLANE0 + index, src->enable != 0 );
+	// GL_CLIP_DISTANCE0_EXT/APPLE aliases desktop GL_CLIP_PLANE0 (0x3000).
+	// Gate disables as well as enables; unsupported caps are invalid either way.
+	if ( index >= 0 && index < gGL->m_nMaxClipDistances )
+		glSetEnable( GL_CLIP_PLANE0 + index, src->enable != 0 );
 }
 
 FORCEINLINE void GLContextGetIndexed( GLClipPlaneEnable_t *dst, int index )
 {
-	dst->enable = gGL->glIsEnabled( GL_CLIP_PLANE0 + index );
+	dst->enable = GL_FALSE;
+	if ( index >= 0 && index < gGL->m_nMaxClipDistances )
+		dst->enable = gGL->glIsEnabled( GL_CLIP_PLANE0 + index );
 }
 
 FORCEINLINE void GLContextGetDefaultIndexed( GLClipPlaneEnable_t *dst, int index )
@@ -719,7 +761,25 @@ FORCEINLINE void GLContextGetDefault( GLBlendColor_t *dst )
 
 FORCEINLINE void GLContextSet( GLBlendEnableSRGB_t *src )
 {
-#if GLMDEBUG
+#ifdef TOGLES
+	if ( !gGL->m_bHave_GL_EXT_sRGB_write_control )
+	{
+		// GLES converts sRGB attachments automatically. Without this extension
+		// there is no legal enable OR disable call, and false cannot be honored.
+		// Leave the requested engine/shader state intact; this is not emulation.
+		if ( !src->enable )
+		{
+			static bool warned = false;
+			if ( !warned )
+			{
+				Warning( "ToGLES: sRGB write disable requested without GL_EXT_sRGB_write_control; sRGB attachments still convert automatically.\n" );
+				warned = true;
+			}
+		}
+		return;
+	}
+#endif
+#if GLMDEBUG && !defined(TOGLES)
 	// just check in debug... this is too expensive to look at on MTGL
 	if (src->enable)
 	{
@@ -1269,6 +1329,17 @@ class GLMContext
 		void	SetDefaultStates( void );
 		void    ForceFlushStates();
 
+        // Re-apply the engine's requested sRGB write state after its draw FBO
+        // has been rebound. External GL renderers may have changed the actual
+        // context state without updating this cache.
+        FORCEINLINE int FlushFramebufferSRGBState()
+        {
+            if ( !m_caps.m_hasGammaWrites )
+                return -1;
+            m_BlendEnableSRGB.Flush();
+            return m_BlendEnableSRGB.GetData().enable != 0 ? 1 : 0;
+        }
+
 		void	VerifyStates( void );
 
 		// textures
@@ -1278,7 +1349,8 @@ class GLMContext
 
 			// options for Blit (replacement for ResolveTex and BlitTex)
 			// pass NULL for dstTex if you want to target GL_BACK with the blit.  You get y-flip with that, don't change the dstrect yourself.		
-		void	Blit2( CGLMTex *srcTex, GLMRect *srcRect, int srcFace, int srcMip, CGLMTex *dstTex, GLMRect *dstRect, int dstFace, int dstMip, uint filter );
+			// Only Present may request that both bindings stay on the default framebuffer after the copy.
+			void	Blit2( CGLMTex *srcTex, GLMRect *srcRect, int srcFace, int srcMip, CGLMTex *dstTex, GLMRect *dstRect, int dstFace, int dstMip, uint filter, bool leaveDefaultFBO = false );
 
 			// tex blit (via FBO blit)
 		void	BlitTex( CGLMTex *srcTex, GLMRect *srcRect, int srcFace, int srcMip, CGLMTex *dstTex, GLMRect *dstRect, int dstFace, int dstMip, uint filter, bool useBlitFB = true );
@@ -1363,13 +1435,13 @@ class GLMContext
 
 		// state sync
 		// If lazyUnbinding is true, unbound samplers will not actually be unbound to the GL device.
-		FORCEINLINE void FlushDrawStates( uint nStartIndex, uint nEndIndex, uint nBaseVertex );				// pushes all drawing state - samplers, tex, programs, etc.
+		FORCEINLINE void FlushDrawStates( uint nStartIndex, uint nEndIndex, GLint nBaseVertex );				// pushes all drawing state - samplers, tex, programs, etc.
 		void FlushDrawStatesNoShaders();
 				
 		// drawing
 #if 1 //ifndef OSX
-		FORCEINLINE void DrawRangeElements(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf );
-		void DrawRangeElementsNonInline(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf );
+		FORCEINLINE void DrawRangeElements(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, GLint baseVertex, CGLMBuffer *pIndexBuf );
+		void DrawRangeElementsNonInline(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, GLint baseVertex, CGLMBuffer *pIndexBuf );
 #else
 		void DrawRangeElements( GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, CGLMBuffer *pIndexBuf );
 #endif
@@ -1389,12 +1461,35 @@ class GLMContext
 
 		// Called when IDirect3DDevice9::Reset() is called.
 		void	Reset();							
+		void	ReleaseExternalGLCache();
 
 		// writers for the state block inputs
 		
-		FORCEINLINE void	WriteAlphaTestEnable( GLAlphaTestEnable_t *src ) { m_AlphaTestEnable.Write( src ); }
-		FORCEINLINE void	WriteAlphaTestFunc( GLAlphaTestFunc_t *src ) { m_AlphaTestFunc.Write( src ); }
-		FORCEINLINE void	WriteAlphaToCoverageEnable( GLAlphaToCoverageEnable_t *src ) { m_AlphaToCoverageEnable.Write( src ); }
+		FORCEINLINE void	WriteAlphaTestEnable( GLAlphaTestEnable_t *src )
+		{
+#if defined( ANDROID ) && !GLMDEBUG
+			if ( ( m_bSkipEmulatedAlphaTest || m_bEarlyCutout ) && m_AlphaTestEnable.GetData().enable != src->enable )
+				m_bDirtyPrograms = true;
+#endif
+			m_AlphaTestEnable.Write( src );
+		}
+		FORCEINLINE void	WriteAlphaTestFunc( GLAlphaTestFunc_t *src )
+		{
+#if defined( ANDROID ) && !GLMDEBUG
+			// The ref remains a uniform; only entering/leaving GEQUAL changes eligibility.
+			if ( m_bEarlyCutout && ( m_AlphaTestFunc.GetData().func == GL_GEQUAL ) != ( src->func == GL_GEQUAL ) )
+				m_bDirtyPrograms = true;
+#endif
+			m_AlphaTestFunc.Write( src );
+		}
+		FORCEINLINE void	WriteAlphaToCoverageEnable( GLAlphaToCoverageEnable_t *src )
+		{
+#if defined( ANDROID ) && !GLMDEBUG
+			if ( m_bEarlyCutout && m_AlphaToCoverageEnable.GetData().enable != src->enable )
+				m_bDirtyPrograms = true;
+#endif
+			m_AlphaToCoverageEnable.Write( src );
+		}
 		FORCEINLINE void	WriteCullFaceEnable( GLCullFaceEnable_t *src ) { m_CullFaceEnable.Write( src ); }
 		FORCEINLINE void	WriteCullFrontFace( GLCullFrontFace_t *src ) { m_CullFrontFace.Write( src ); }
 		FORCEINLINE void	WritePolygonMode( GLPolygonMode_t *src ) { m_PolygonMode.Write( src ); }
@@ -1451,6 +1546,33 @@ class GLMContext
 
 		FORCEINLINE void SetMaxUsedVertexShaderConstantsHint( uint nMaxConstants );
 		FORCEINLINE uintp GetCurrentOwnerThreadId() const { return m_nCurOwnerThreadId; }
+
+        // Read-only diagnostic snapshot for the external Rive/ToGLES bridge.
+        // Keep the GL state mirrors encapsulated; callers must not access the
+        // protected GLState members directly.
+        FORCEINLINE void GetExternalDiagnosticState(
+            GLBlendEnableSRGB_t &srgb,
+            bool &fakeSrgb,
+            GLBlendEnable_t &blend,
+            GLBlendFactor_t &blendFactors,
+            GLBlendEquation_t &blendEquation,
+            GLBlendColor_t &blendColor,
+            GLColorMaskSingle_t &colorMask,
+            GLViewportBox_t &viewport,
+            GLScissorEnable_t &scissorEnable,
+            GLScissorBox_t &scissorBox ) const
+        {
+            srgb = m_BlendEnableSRGB.GetData();
+            fakeSrgb = m_FakeBlendEnableSRGB;
+            blend = m_BlendEnable.GetData();
+            blendFactors = m_BlendFactor.GetData();
+            blendEquation = m_BlendEquation.GetData();
+            blendColor = m_BlendColor.GetData();
+            colorMask = m_ColorMaskSingle.GetData();
+            viewport = m_ViewportBox.GetData();
+            scissorEnable = m_ScissorEnable.GetData();
+            scissorBox = m_ScissorBox.GetData();
+        }
 								
 	protected:
 		friend class GLMgr;				// only GLMgr can make GLMContext objects
@@ -1506,8 +1628,33 @@ class GLMContext
 			gGL->glVertexAttribPointer( nIndex, nCompCount, datatype, normalized, stride, pBuf );
 		}
 
+#ifdef ANDROID
+		bool m_bCountPowerOfTwoDraws;
+		unsigned FrameRenderDiagMode() const;
+		void CountPowerOfTwoSamplerDraw();
+#endif
+		FORCEINLINE void SubmitIndexedDraw( GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, GLint baseVertex )
+		{
+#if defined( ANDROID ) && !GLMDEBUG
+			if ( m_bCountEarlyDraws && m_bEarlyEligibleDraw && count > 0 && m_pBoundPair )
+			{
+				++g_GLMRenderDiag.m_nEarlyEligibleDraws;
+				if ( m_pBoundPair->m_fragmentVariantKey == kGLMEarlyCutout ) ++g_GLMRenderDiag.m_nEarlyDraws;
+			}
+#endif
+#ifdef ANDROID
+			if ( m_bCountPowerOfTwoDraws && count > 0 )
+				CountPowerOfTwoSamplerDraw();
+#endif
+			if ( gGL->glDrawRangeElementsBaseVertex )
+				gGL->glDrawRangeElementsBaseVertex( mode, start, end, count, type, indices, baseVertex );
+			else
+				gGL->glDrawRangeElements( mode, start, end, count, type, indices );
+		}
+
 		struct CurAttribs_t
 		{
+			GLint m_nVertexBaseOffset;
 			uint m_nTotalBufferRevision;
 			IDirect3DVertexDeclaration9	*m_pVertDecl;
 			D3DStreamDesc m_streams[ D3D_MAX_STREAMS ];
@@ -1518,6 +1665,7 @@ class GLMContext
 		
 		FORCEINLINE void ClearCurAttribs() 
 		{ 
+			m_CurAttribs.m_nVertexBaseOffset = 0;
 			m_CurAttribs.m_nTotalBufferRevision = 0;
 			m_CurAttribs.m_pVertDecl = NULL;
 			memset( m_CurAttribs.m_streams, 0, sizeof( m_CurAttribs.m_streams ) );
@@ -1540,6 +1688,15 @@ class GLMContext
 		void BindTexToTMU( CGLMTex *tex, int tmu );
 				
 		// render targets / FBO's
+		FORCEINLINE void SetFBOReadBuffer( GLenum buffer )
+		{
+			gGL->glReadBuffer( buffer );
+#ifdef ANDROID
+			// Never promote an unknown selector on the strength of an unchecked GL call.
+			if ( m_boundReadFBO && buffer != GL_COLOR_ATTACHMENT0 )
+				m_boundReadFBO->m_bReadSelectorKnownDefault = false;
+#endif
+		}
 		void BindFBOToCtx( CGLMFBO *fbo, GLenum bindPoint = GL_FRAMEBUFFER );				// you can also choose GL_READ_FRAMEBUFFER_EXT / GL_DRAW_FRAMEBUFFER_EXT
 		
 		// buffers
@@ -1583,6 +1740,19 @@ class GLMContext
 
 		IDirect3DDevice9				*m_pDevice;
 		GLMRendererInfoFields			m_caps;
+#ifdef ANDROID
+		CPowerOfTwoGpuTimer *m_powerOfTwoGpuTimer;
+		void ReleasePowerOfTwoGpuTimer( bool presenting = false, bool destroying = false );
+		void InitDXTFormats();
+		void ReportDXTUploads();
+		bool m_bLegacyDXTFormats;
+		bool m_bReportDXTUploads;
+		uint m_nDXTFormatMask;
+		uint m_nNativeDXTSlices;
+		uint m_nDecodedDXTSlices;
+		uint m_nNativeDXTMask;
+		uint m_nDecodedDXTMask;
+#endif
 	
 		bool							m_displayParamsValid;		// is there a param block copied in yet
 		GLMDisplayParams				m_displayParams;			// last known display config, either via constructor, or by SetDisplayParams...
@@ -1652,6 +1822,13 @@ class GLMContext
 		uint8							m_nDirtySamplers[GLM_SAMPLER_COUNT + 1];	// dirty sampler indices
 
 		void MarkAllSamplersDirty();
+#ifdef ANDROID
+		bool m_bSubmitOpt;
+		bool m_bCountSubmitSkips;
+		uint m_nKnownSamplerBindings;
+		GLuint m_boundSamplerObjects[GLM_SAMPLER_COUNT];
+		uint64 m_alphaRefGeneration; // ForceFlushStates invalidates every pair, even unbound ones.
+#endif
 						
 		struct SamplerHashEntry
 		{
@@ -1693,6 +1870,14 @@ class GLMContext
 		EGLMProgramLang					m_drawingLang;				// selector for which language we desire to draw with on the next batch
 		CGLMProgram						*m_drawingProgram[ kGLMNumProgramTypes ];
 		bool							m_bDirtyPrograms;
+#if defined( ANDROID ) && !GLMDEBUG
+		bool							m_bSkipEmulatedAlphaTest;
+		bool							m_bCountNoAlphaTestDraws;
+		bool                            m_bEarlyCutoutRequested;
+		bool							m_bEarlyCutout;
+		bool							m_bCountEarlyDraws;
+		bool							m_bEarlyEligibleDraw; // Cached with draw-program selection.
+#endif
 		
 		GLMProgramParamsF				m_programParamsF[ kGLMNumProgramTypes ];
 		GLMProgramParamsB				m_programParamsB[ kGLMNumProgramTypes ];
@@ -1815,11 +2000,19 @@ class GLMContext
 
 	void ProcessTextureDeletes();
 	CTSQueue<CGLMTex*> m_DeleteTextureQueue;
+	void *m_externalGLCache;
+#ifdef ANDROID
+public:
+	CAndroidGpuTimerBroker *GetGpuTimerBroker( void *provider );
+	void ResetGpuTimerBroker();
+private:
+	CAndroidGpuTimerBroker *m_gpuTimerBroker;
+#endif
 };
 
 #if 1 //ifndef OSX
 
-FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf )
+FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, GLint baseVertex, CGLMBuffer *pIndexBuf )
 {
 #if GL_ENABLE_INDEX_VERIFICATION
 	DrawRangeElementsNonInline( mode, start, end, count, type, indices, baseVertex, pIndexBuf );
@@ -1901,7 +2094,7 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 		// do the drawing
 		if (hasVP && hasFP)
 		{
-			gGL->glDrawRangeElementsBaseVertex( mode, start, end, count, type, indicesActual, baseVertex );
+			SubmitIndexedDraw( mode, start, end, count, type, indicesActual, baseVertex );
 
 			if ( m_slowCheckEnable )
 			{
@@ -1916,7 +2109,7 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 
 	if ( m_pBoundPair )
 	{
-		gGL->glDrawRangeElementsBaseVertex( mode, start, end, count, type, indicesActual, baseVertex );
+		SubmitIndexedDraw( mode, start, end, count, type, indicesActual, baseVertex );
 
 #if GLMDEBUG
 		if ( m_slowCheckEnable )
@@ -1987,10 +2180,9 @@ FORCEINLINE void GLMContext::SetProgramParametersF( EGLMProgramType type, uint b
 			{
 				m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone = MIN( m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone, firstDirty );
 				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone, MIN( DXABSTRACT_VS_FIRST_BONE_SLOT, highWater ) );
-				firstDirty = DXABSTRACT_VS_FIRST_BONE_SLOT;
 			}
 
-			int nNumActualBones = ( firstDirty + slotCount ) - DXABSTRACT_VS_FIRST_BONE_SLOT;
+			int nNumActualBones = highWater - DXABSTRACT_VS_FIRST_BONE_SLOT;
 			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone, nNumActualBones );
 		}
 		else
@@ -2004,7 +2196,7 @@ FORCEINLINE void GLMContext::SetProgramParametersF( EGLMProgramType type, uint b
 			}
 			else if ( firstDirty >= DXABSTRACT_VS_FIRST_BONE_SLOT )
 			{
-				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = DXABSTRACT_VS_LAST_BONE_SLOT + 1;
+				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = maxBoneSlots;
 
 				m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone = MIN( m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone, DXABSTRACT_VS_FIRST_BONE_SLOT );
 				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone, highWater - maxBoneSlots );
